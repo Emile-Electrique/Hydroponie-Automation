@@ -154,25 +154,18 @@ Le programme surveille deux choses **indépendantes**, appelées **boucles** : u
 
 On donne un **minimum** et un **maximum** (5,6 et 6,0 à l'origine). Entre les deux, le programme ne fait **rien**. Il ne cherche pas à atteindre le milieu : ce serait doser sans raison.
 
-Toutes les 30 secondes, il se pose ces questions dans l'ordre. Un seul « non » suffit pour ne rien faire :
+Toutes les 30 secondes, il se pose ces questions, dans l'ordre. **Un seul « non » suffit pour ne rien faire**, et la page affiche la raison :
 
-```mermaid
-flowchart TB
-    Q1{"La circulation<br/>est en marche ?"} -->|oui| Q2{"La mesure est<br/>fiable et récente ?"}
-    Q2 -->|oui| Q3{"Le pH est stable<br/>depuis 2 minutes ?"}
-    Q3 -->|oui| Q4{"L'attente après la dose<br/>précédente est finie ?"}
-    Q4 -->|oui| Q5{"Hors de la plage<br/>depuis 30 secondes ?"}
-    Q5 -->|oui| Q6{"Les limites de dose<br/>sont respectées ?"}
-    Q6 -->|oui| DOSE["Une dose de pH+<br/>ou de pH−"]
-    Q1 -->|non| RIEN["Ne rien faire,<br/>et dire pourquoi"]
-    Q2 -->|non| RIEN
-    Q3 -->|non| RIEN
-    Q4 -->|non| RIEN
-    Q5 -->|non| RIEN
-    Q6 -->|non| RIEN
-```
+| # | Question | Si c'est non, la page affiche |
+|:-:|---|---|
+| 1 | La circulation est-elle en marche ? | circulation arrêtée |
+| 2 | La mesure est-elle fiable et récente ? | mesure indisponible |
+| 3 | Le pH est-il stable depuis 2 minutes ? | attente de stabilité |
+| 4 | L'attente après la dose précédente est-elle finie ? | attente après dose |
+| 5 | Le pH est-il hors de la plage depuis 30 secondes ? | dans la plage |
+| 6 | Les limites de dose sont-elles respectées ? | limite de dose atteinte |
 
-La raison du refus s'affiche dans la page : « attente de stabilité », « circulation arrêtée », « limite de dose atteinte »…
+Six « oui » : il verse **une** dose, de pH+ ou de pH− selon le besoin. Jamais les deux.
 
 **Le piège du yoyo.** Trop d'acide, puis trop de base, puis trop d'acide… Pour l'éviter, si le programme veut corriger dans le sens contraire moins d'une heure après la dernière dose de pH, il s'arrête et demande à un humain de regarder.
 
