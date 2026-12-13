@@ -10,9 +10,10 @@ Changements importants de la **machine** et de sa documentation. Le récit déta
 - 2026-11-17 : capteur PHEC 5-en-1 installé et lu en RS485 ([DEC-011](00_gestion_projet/registre_decisions.md)). Il remplace les deux capteurs analogiques.
 
 **Dépôt**
+- 2026-12-13 : [explication simple du programme](02_architecture/README.md) et [manuel d'utilisation](02_architecture/manuel_utilisation.md).
 - 2026-12-13 : code source du programme [`hydro-node`](05_logiciel/README.md) ajouté au dépôt.
 - 2026-12-13 : un seul projet actif, premier prototype archivé ([DEC-013](00_gestion_projet/registre_decisions.md)).
-- 2026-12-13 : section « architecture » supprimée, section logicielle réécrite à partir du code.
+- 2026-12-13 : ancienne section « architecture » supprimée, section logicielle réécrite à partir du code.
 - 2026-12-13 : [BOM dans Google Sheets](06_BOM/README.md), avec suivi des liens, des stocks et des prix.
 - 2026-12-13 : dépôt restructuré en français, licence MIT.
 

@@ -21,6 +21,7 @@ Une décision n'est jamais effacée : si on change d'avis, on ajoute une nouvell
 | DEC-012 | 2026-12-13 | Licence MIT | Acceptée |
 | DEC-013 | 2026-12-13 | Un seul projet actif, le premier prototype est archivé | Acceptée |
 | DEC-014 | 2026-09 | L'ESP32 est autonome et sert lui-même sa page web | Acceptée |
+| DEC-015 | 2026-12-13 | Section « architecture » de retour, écrite à partir du code | Acceptée |
 
 > **DEC-001 à DEC-005 et DEC-014 ont été reconstituées après coup**, à partir des schémas, de l'ancien README et du code. Leurs dates sont approximatives et leurs justifications restent à confirmer par Emile-Electrique. Le numéro DEC-006 a été retiré et n'est pas réutilisé.
 
@@ -98,6 +99,11 @@ Une décision n'est jamais effacée : si on change d'avis, on ajoute une nouvell
 - **Décision** : l'ESP32 prend toutes les décisions, chronomètre les doses et sert la page web. Un PC peut recevoir les mesures en MQTT, mais il est facultatif.
 - **Justification** : fermer la page, perdre le réseau ou éteindre l'ordinateur n'arrête pas la machine.
 - **Conséquences** : la machine ne garde pas d'historique des mesures. Remplace DEC-001.
+
+## DEC-015 : Section « architecture » de retour, écrite à partir du code
+- **Contexte** : DEC-013 avait supprimé cette section, parce qu'elle décrivait un système imaginé.
+- **Décision** : la recréer avec deux documents en mots simples : [comment la machine fonctionne](../02_architecture/README.md) et le [manuel d'utilisation](../02_architecture/manuel_utilisation.md).
+- **Conséquences** : chaque affirmation doit se vérifier dans le code ou dans la page web. Quand l'un des deux change, ces documents changent dans la même Pull Request.
 
 ---
 

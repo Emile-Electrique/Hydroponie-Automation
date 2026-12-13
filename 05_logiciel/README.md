@@ -5,6 +5,8 @@
 | **Code source** | [`hydro-node/`](hydro-node/) |
 | **Notes techniques détaillées** (en anglais) | [`hydro-node/README.md`](hydro-node/README.md) et [`hydro-node/docs/`](hydro-node/docs/) |
 | **Capteur** | [Câblage et protocole](capteur_phec_modbus.md) |
+| **Explication simple** | [Comment la machine fonctionne](../02_architecture/README.md) |
+| **Mode d'emploi** | [Manuel d'utilisation](../02_architecture/manuel_utilisation.md) |
 
 Cette page résume le programme **qui tourne dans la machine** : `hydro-node` 0.1.0, code du 2026-11-21. En cas d'écart, **le code a raison** et cette page est à corriger.
 
@@ -85,9 +87,9 @@ Deux boucles **indépendantes**, qu'on choisit sur le tableau de bord avant de l
 | Dose trop courte | Refusée si elle est sous l'impulsion fiable de la pompe, jamais arrondie vers le haut |
 | Mélange | Attente après chaque dose (5 min par défaut), valable pour les deux flacons de la boucle |
 | Panne du capteur | Toutes les pompes s'arrêtent, la session se termine et reste bloquée jusqu'à **Acquitter** |
-| Corrections sans effet | Arrêt après 3 corrections inefficaces |
+| Corrections sans effet | Arrêt prévu après 3 corrections inefficaces, mais **inactif** tant que l'effet attendu n'est pas réglé ([PO-33](../00_gestion_projet/points_ouverts.md)) |
 | Circulation | Exigée pour doser, par défaut |
-| Coupure de courant | Aucune dose n'est rejouée. Une dose interrompue est signalée comme incertaine |
+| Coupure de courant | Aucune dose n'est rejouée. Une dose interrompue est signalée comme incertaine. Une session en cours ne reprend pas seule ([PO-31](../00_gestion_projet/points_ouverts.md)) |
 | Registre des doses | Chaque dose est inscrite en mémoire **avant** de démarrer la pompe |
 
 ## Éclairage et circulation

@@ -330,13 +330,22 @@ Comme chaque **Départ** recommence à la phase 1, il faut préparer une recette
 | **bouteille vide** | L'estimation est trop basse pour la dose | Remplir, puis le déclarer |
 | **limite de dose atteinte** | Un plafond est atteint | **Chercher pourquoi** avant de l'augmenter : mauvaise mesure, fuite, dose trop petite |
 | **réglage incomplet** | Il manque un réglage | Suivre la ligne *Mise en service* |
-| **Défaut capteur PHEC** | Le capteur ne répond plus ou donne une valeur impossible | Vérifier ses fils et son alimentation. Quand il répond de nouveau : **Acquitter**, puis **Départ** |
-| **pH haut** ou **pH bas (verrouillage)** | Le pH est trop loin pour de petites corrections | **Arrêter**, vérifier avec un autre appareil, corriger à la main, puis **Départ** |
-| **EC haute** ou **EC basse (verrouillage)** | Idem pour la conductivité | Idem |
-| **Revue : inversion de correction** | La machine voulait corriger dans le sens contraire, peu après une dose | La dose de pH est probablement **trop forte**. La réduire, puis **Départ** |
-| **Stabilisation trop longue** | L'eau n'est pas redevenue stable en 20 minutes | Vérifier la circulation et la position des électrodes |
+| **Défaut capteur PHEC** | Le capteur ne répond plus ou donne une valeur impossible. La session est terminée | Vérifier ses fils et son alimentation. Quand il répond de nouveau : **Acquitter**, remettre la recette à la [bonne phase](#reprendre-à-la-bonne-phase), puis **Départ** |
+| **pH haut** ou **pH bas (verrouillage)** | Le pH est trop loin pour de petites corrections | Voir [ci-dessous](#la-machine-sest-bloquée) |
+| **EC haute** ou **EC basse (verrouillage)** | Idem pour la conductivité | Voir [ci-dessous](#la-machine-sest-bloquée) |
+| **la condition persiste** | On a appuyé sur **Départ**, mais la mesure est encore trop loin | Continuer la correction à la main |
+| **revue d'inversion** | La machine voulait corriger dans le sens contraire, moins d'une heure après une dose | La dose de pH est probablement **trop forte**. La réduire, puis **Départ** |
+| **stabilisation trop longue** | L'eau n'est pas redevenue stable en 20 minutes | Vérifier la circulation et la position des électrodes |
 | **décision de reprise requise** | Coupure de courant pendant une culture | Voir la [section 7](#7-après-une-coupure-de-courant) |
 | **registre de doses plein** | Trop de doses ont été interrompues | Voir ci-dessous |
+
+### La machine s'est bloquée
+
+L'état affiche « arrêt sur défaut ». La culture n'est **pas** perdue. Ne pas appuyer sur **Arrêter** : cela terminerait la session et ramènerait la recette à la phase 1.
+
+1. Vérifier la mesure avec un autre appareil. Une électrode sale ou sortie de l'eau donne de fausses valeurs.
+2. Corriger le problème. Pour le pH, de petites **injections manuelles** sont permises pendant le blocage : attendre 5 minutes entre chacune. Si la conductivité est trop haute, ajouter de l'eau et corriger le volume.
+3. Quand la mesure est revenue près de la cible, appuyer sur **Départ**. La même session reprend, à la même phase.
 
 ### Autres problèmes
 
@@ -357,7 +366,7 @@ Comme chaque **Départ** recommence à la phase 1, il faut préparer une recette
 Chaque dose interrompue avec **Arrêter** ou par une panne reste notée comme incertaine. Après **8 doses interrompues** au total, la machine refuse toute nouvelle dose, et la page n'offre pas encore de moyen de les vérifier ([PO-32](../00_gestion_projet/points_ouverts.md)).
 
 - **Pour l'éviter** : laisser les doses, les amorçages et les mesures de débit se terminer, sauf en cas de problème.
-- **Si ça arrive** : demander à la personne qui s'occupe du programme.
+- **Si ça arrive** : redémarrer ne règle pas le problème. Demander à la personne qui s'occupe du programme.
 
 ### Raccourcis clavier
 
@@ -365,4 +374,6 @@ Chaque dose interrompue avec **Arrêter** ou par une panne reste notée comme in
 
 ### Demander de l'aide
 
-*Connectivité → ⚙ Détails → Maintenance → Copier le diagnostic*. Ce texte décrit l'état de la machine, sans mot de passe. Y joindre une photo et quelques mots sur ce qui s'est passé.
+*Connectivité → ⚙ Détails → Maintenance → Copier le diagnostic*. Ce texte décrit l'état de la machine. Y joindre une photo et quelques mots sur ce qui s'est passé.
+
+> **L'envoyer en privé**, jamais dans un *Issue* GitHub public. Il ne contient aucun mot de passe, mais il contient l'adresse MAC de la machine, qui permet de calculer son mot de passe Wi-Fi d'origine.
