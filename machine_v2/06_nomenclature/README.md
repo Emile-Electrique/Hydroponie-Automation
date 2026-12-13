@@ -1,6 +1,18 @@
 # V2 · 06 · Nomenclature (BOM)
 
-[`nomenclature_machine.csv`](nomenclature_machine.csv) contient les pièces choisies jusqu'ici : **la mesure et le dosage**. Les colonnes et les statuts sont les mêmes qu'en V1 ([règles](../../machine_v1/06_nomenclature/README.md)). Les [fournisseurs](../../08_production/fournisseurs.csv) sont communs.
+## ➡️ [Ouvrir la BOM interactive (Google Sheets)](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit)
+
+C'est la **version de travail** : liens, prix, total pour une ou plusieurs machines, et indicateurs de couleur pour les liens morts, les stocks et les prix à revoir. Voir le [mode d'emploi](google_sheets/README.md).
+
+| Document | Rôle |
+|---|---|
+| [BOM interactive](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit) | Version de travail, à modifier ici |
+| [`nomenclature_machine.csv`](nomenclature_machine.csv) | Copie datée du 2026-12-13, conservée dans le dépôt |
+| [`google_sheets/`](google_sheets/README.md) | Script et mode d'emploi de la BOM interactive |
+
+Si Google demande de se connecter, la feuille n'est pas encore partagée publiquement.
+
+Elle contient les pièces choisies jusqu'ici : **la mesure et le dosage**. Les identifiants et les statuts suivent les mêmes [règles](../../machine_v1/06_nomenclature/README.md) qu'en V1. Les [fournisseurs](../../08_production/fournisseurs.csv) sont communs.
 
 ## Pièces choisies
 
@@ -25,6 +37,6 @@ Elle est inscrite sur l'électrode, et sur l'écran du transmetteur s'il en a un
 Aucune des deux ne couvre à la fois la plage de 0 à 5 mS/cm **et** l'exactitude de ±5 % du [cahier des charges](../01_cahier_des_charges/README.md). Pour de la laitue, **K = 1 est le meilleur choix**.
 
 ## Ajouter une pièce
-- Une pièce **identique** à celle de la V1 garde son identifiant : copier sa ligne depuis la [nomenclature de la V1](../../machine_v1/06_nomenclature/nomenclature_machine.csv).
+- Une pièce **identique** à celle de la V1 garde son identifiant : reprendre les informations de sa ligne dans la [nomenclature de la V1](../../machine_v1/06_nomenclature/nomenclature_machine.csv).
 - Une pièce **différente** prend un nouveau numéro, à partir de **201** (`CAP-204`, `ELE-202`…).
 - Enregistrer l'achat dans le [registre des dépenses](../../09_finances/registre_depenses.csv), avec la destination `V2`.

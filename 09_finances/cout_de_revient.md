@@ -6,7 +6,7 @@ Le **coût de revient** est ce que coûte réellement une machine livrée. Le **
 
 | # | Composante | Comment la calculer | Source |
 |:-:|---|---|---|
-| 1 | **Matières** | Σ (quantité × prix unitaire) des lignes de la nomenclature, hors « Option » et « Hors machine » | [nomenclature_machine.csv](../machine_v2/06_nomenclature/nomenclature_machine.csv) |
+| 1 | **Matières** | Σ (quantité × prix unitaire) des lignes de la nomenclature, hors « Option » et « Hors machine » | Total de la [BOM interactive](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit), onglet Résumé |
 | 2 | **Carte de contrôle** | Prix de la commande ÷ nombre de cartes, plus les pièces montées à la main | Nomenclature de la carte ([exemple de la V1](../machine_v1/06_nomenclature/nomenclature_carte_controle.csv)) |
 | 3 | **Frais d'approvisionnement** | Livraison, douanes et courtage, répartis sur les machines de la commande | Registre des dépenses |
 | 4 | **Main-d'œuvre d'assemblage** | Heures d'assemblage × taux horaire | Temps mesuré avec la [procédure d'assemblage](../08_production/03_assemblage.md) |

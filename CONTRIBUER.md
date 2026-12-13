@@ -23,7 +23,7 @@ Ce guide explique comment travailler à plusieurs sur le dépôt sans se marcher
 | Un schéma, un PCB, un fichier KiCad | `machine_v2/03_electrique/` (sources KiCad **et** exports PDF) |
 | Un modèle 3D, un STL, un plan de découpe | `machine_v2/04_mecanique/` |
 | Du code | `machine_v2/05_logiciel/` |
-| Une nouvelle pièce à acheter | une ligne dans `machine_v2/06_nomenclature/nomenclature_machine.csv` |
+| Une nouvelle pièce à acheter | une ligne dans la [BOM interactive](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit) |
 | Un résultat de mesure ou d'essai | `machine_v2/07_essais/rapports/` (rapport) et `machine_v2/07_essais/donnees/` (données brutes) |
 | Un reçu ou une dépense | `09_finances/` (voir [la marche à suivre](09_finances/README.md)) |
 | Mes notes de la journée, des photos, un vlog | `machine_v2/log/` (ou `machine_v1/log/`) |
@@ -63,7 +63,7 @@ journal : entrée du 2026-12-20, essai d'étalonnage du pH
   - Essais : `ESS-01`.
   - Décisions : `DEC-001`.
   - Risques : `R-01`. Points ouverts : `PO-01`.
-  - Pièces de la nomenclature : `CAT-nnn` (ex. `CAP-001`). Voir [la nomenclature](machine_v1/06_nomenclature/README.md).
+  - Pièces de la nomenclature : `CAT-nnn` (ex. `CAP-001`). Voir [la nomenclature](machine_v2/06_nomenclature/README.md).
   - Machines produites : numéro de série `SH-AAAA-nnn` (ex. `SH-2027-001`).
 - Révisions de conception : lettres pour le matériel (`rév. A`, `rév. B`), versions sémantiques pour le logiciel (`v0.3.1`), étiquettes Git pour les révisions complètes de la machine (`machine-v2.0`).
 

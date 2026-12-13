@@ -36,7 +36,7 @@ La numérotation suit le déroulement d'un projet d'ingénierie. Les sections **
 | 03 Électrique | Cartes, schémas, branchement | [V2](machine_v2/03_electrique/README.md) | [V1](machine_v1/03_electrique/README.md) |
 | 04 Mécanique | Structure, modèles 3D, hydraulique | [V2](machine_v2/04_mecanique/README.md) | [V1](machine_v1/04_mecanique/README.md) |
 | 05 Logiciel | Micrologiciel, serveur, interface web | [V2](machine_v2/05_logiciel/README.md) | [V1](machine_v1/05_logiciel/README.md) |
-| 06 Nomenclature | Liste des pièces commandables | [V2](machine_v2/06_nomenclature/README.md) | [V1](machine_v1/06_nomenclature/README.md) |
+| 06 Nomenclature | Liste des pièces commandables | [V2](machine_v2/06_nomenclature/README.md) · [**BOM en ligne**](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit) | [V1](machine_v1/06_nomenclature/README.md) |
 | 07 Essais | Plan d'essais, étalonnage, rapports | [V2](machine_v2/07_essais/README.md) | [V1](machine_v1/07_essais/README.md) |
 | **Log** | Notes datées et vlogs des contributeurs | [V2](machine_v2/log/README.md) | [V1](machine_v1/log/README.md) |
 | 08 Production | De la commande client à l'expédition, fournisseurs | [commun](08_production/README.md) | |
@@ -48,7 +48,7 @@ La numérotation suit le déroulement d'un projet d'ingénierie. Les sections **
 
 - **Savoir où en est le projet** → [Feuille de route](00_gestion_projet/feuille_de_route.md) et [points ouverts](00_gestion_projet/points_ouverts.md).
 - **Comprendre comment la machine fonctionne** → [Architecture de la V1](machine_v1/02_architecture/README.md), la seule version construite.
-- **Ajouter une pièce ou un instrument de la V2** → [Nomenclature V2](machine_v2/06_nomenclature/README.md).
+- **Voir les pièces, les prix et les stocks de la V2, ou ajouter une pièce** → [BOM interactive (Google Sheets)](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit).
 - **Enregistrer une dépense ou un reçu** → [Finances](09_finances/README.md#enregistrer-une-dépense-en-3-étapes).
 - **Raconter ce que j'ai fait aujourd'hui** → [Log de la V2](machine_v2/log/README.md).
 - **Contribuer pour la première fois** → [CONTRIBUER.md](CONTRIBUER.md) et l'[entente entre collaborateurs](00_gestion_projet/equipe_et_roles.md#entente-entre-collaborateurs).

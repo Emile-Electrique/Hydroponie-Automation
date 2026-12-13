@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les
 
 - 2026-12-13 : la V2 devient la version principale ([DEC-008](00_gestion_projet/registre_decisions.md)). La V1 est remplacée parce que sa sonde de conductivité perturbait la mesure du pH.
 - 2026-12-13 : choix du capteur intégré PHEC 5-en-1 en RS485 (DEC-011), des pompes INTLLAB et des tubes de dosage. Modèles 3D v4 et v5 rattachés à la V2.
+- 2026-12-13 : [BOM interactive](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit) dans Google Sheets, avec suivi des liens, des stocks et des prix.
 
 ## Machine V1 : 2026
 

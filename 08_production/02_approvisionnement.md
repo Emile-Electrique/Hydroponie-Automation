@@ -3,7 +3,7 @@
 **Entrée** : fiche de commande validée. **Sortie** : toutes les pièces de la machine reçues, contrôlées et rangées ensemble.
 
 ## 1. Préparer la liste d'achat
-1. Partir de la [nomenclature de la machine](../machine_v2/06_nomenclature/nomenclature_machine.csv), dans la révision indiquée sur la fiche de commande.
+1. Ouvrir la [BOM interactive](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit) et indiquer le **nombre de machines** dans l'onglet Résumé. Régler d'abord tout ce qui figure dans *Pièces à traiter* (liens morts, ruptures, prix manquants).
 2. Retirer les lignes « Hors machine » et les options non commandées ; ajouter les options choisies.
 3. Vérifier le **stock** existant (colonne *Destination* = `Stock` dans le [registre des dépenses](../09_finances/registre_depenses.csv)).
 4. Calculer les quantités manquantes et ajouter une marge sur la petite quincaillerie.

@@ -19,7 +19,7 @@ Sur la V1, la mesure du pH était **fortement perturbée dès que la sonde de co
 | [03 Électrique](03_electrique/README.md) | 🟡 Capteur et liaison choisis | Décider si la carte V1 est réutilisée |
 | [04 Mécanique](04_mecanique/README.md) | 🟡 Modèles v4 et v5 | Matériaux, diamètres, emplacements |
 | [05 Logiciel](05_logiciel/README.md) | 🟡 [Fiche Modbus du capteur](05_logiciel/capteur_phec_modbus.md) prête | Lire le capteur depuis l'ESP32 |
-| [06 Nomenclature](06_nomenclature/README.md) | 🟡 Mesure et dosage | **Vérifier la constante K** (PO-23) |
+| [06 Nomenclature](06_nomenclature/README.md) | 🟡 [BOM interactive](https://docs.google.com/spreadsheets/d/1faSwrpaMTAWnkTXoZhytyRjiU4-SfObpUl6kST5mt7w/edit) : mesure et dosage | **Vérifier la constante K** (PO-23) |
 | [07 Essais](07_essais/README.md) | ⚪ Aucun essai | Test d'interférence (ESS-16) |
 | [**Log**](log/README.md) | | Notes et vlogs des contributeurs |
 
