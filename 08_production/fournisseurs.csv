@@ -1,0 +1,12 @@
+﻿Fournisseur,Site web,Pour quoi,Délai typique,Remarques
+JLCPCB,https://jlcpcb.com,Fabrication et assemblage des PCB,1 à 3 semaines,Utilise directement les références LCSC
+LCSC,https://www.lcsc.com,Composants électroniques (références Cxxxxx),1 à 3 semaines,Peut être expédié avec la commande JLCPCB
+Digi-Key,https://www.digikey.ca,"Composants, connecteurs Phoenix, embases secteur, fusibles",2 à 5 jours,Livraison rapide au Canada
+Mouser,https://www.mouser.ca,Composants et connecteurs,2 à 5 jours,Solution de rechange à Digi-Key
+Atlas Scientific,https://atlas-scientific.com,Capteur et sonde d'oxygène dissous,1 à 2 semaines,
+Kamoer,https://www.kamoer.com,Pompes péristaltiques,2 à 4 semaines,Aussi offertes sur AliExpress et Amazon
+DFRobot,https://www.dfrobot.com,Capteur de conductivité (TDS),1 à 3 semaines,
+Amazon,https://www.amazon.ca,"Bloc d'alimentation, relais statiques, écran, quincaillerie, câblage",1 à 3 jours,Pratique pour le prototypage ; vérifier l'authenticité des composants
+AliExpress,https://www.aliexpress.com,"Transmetteur de pH, modules divers",2 à 6 semaines,Prix bas ; délais longs et qualité variable
+Magasin d'hydroponie local,,"Solutions tampons, nutriments, correcteurs de pH, tubulures",Immédiat,
+Quincaillerie locale,,"Bois, vis, fil électrique de calibre secteur",Immédiat,

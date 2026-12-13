@@ -1,0 +1,13 @@
+# Modèles CAO volumineux en texte : pas de diff ligne à ligne (illisible et lent)
+*.step -diff
+*.stp  -diff
+*.IGS  -diff
+*.igs  -diff
+*.x_t  -diff
+
+# Fichiers binaires
+*.SLDPRT binary
+*.prt    binary
+*.usdz   binary
+*.glb    binary
+*.zip    binary

@@ -1,0 +1,22 @@
+﻿Phase,Catégorie,Budget prévu (CAD),Remarques
+V1 - Phase 1 - Prototype,Électronique,,
+V1 - Phase 1 - Prototype,Capteurs,,
+V1 - Phase 1 - Prototype,Actionneurs,,
+V1 - Phase 1 - Prototype,Câblage,,
+V1 - Phase 1 - Prototype,Mécanique,,
+V1 - Phase 1 - Prototype,Hydraulique,,
+V1 - Phase 1 - Prototype,Consommables,,
+V1 - Phase 1 - Prototype,Outillage,,
+V2 - Phase 0 - Conception,Capteurs,,Nouveaux instruments (commandés)
+V2 - Phase 0 - Conception,Consommables,,Solutions étalons pour la qualification des instruments
+V2 - Phase 1 - Prototype,Électronique,,
+V2 - Phase 1 - Prototype,Actionneurs,,
+V2 - Phase 1 - Prototype,Câblage,,
+V2 - Phase 1 - Prototype,Mécanique,,
+V2 - Phase 1 - Prototype,Hydraulique,,
+V2 - Phase 2 - Instrumentation fiable,Consommables,,
+V2 - Phase 3 - Automatisation,Prototypage,,
+V2 - Phase 4 - Industrialisation,Mécanique,,Structure reproductible
+V2 - Phase 4 - Industrialisation,Services,,Évaluation de certification électrique
+V2 - Phase 5 - Première vente,Services,,"Emballage, expédition, frais juridiques et comptables"
+V2 - Phase 6 - Autonomie,Services,,Incorporation
