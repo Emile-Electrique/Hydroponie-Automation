@@ -11,7 +11,7 @@ Ce qu'on voulait faire.
 ## Résultats et observations
 Mesures, constats, photos :
 
-<!-- ![Description de la photo](../photos/2026/nom_du_fichier.jpg) -->
+<!-- ![Description de la photo](photos/nom_du_fichier.jpg) -->
 
 ## Problèmes rencontrés
 - …

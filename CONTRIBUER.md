@@ -26,7 +26,8 @@ Ce guide explique comment travailler à plusieurs sur le dépôt sans se marcher
 | Une nouvelle pièce à acheter | une ligne dans `machine_v2/06_nomenclature/nomenclature_machine.csv` |
 | Un résultat de mesure ou d'essai | `machine_v2/07_essais/rapports/` (rapport) et `machine_v2/07_essais/donnees/` (données brutes) |
 | Un reçu ou une dépense | `09_finances/` (voir [la marche à suivre](09_finances/README.md)) |
-| Mes notes de la journée, des photos | `10_journal/` |
+| Mes notes de la journée, des photos, un vlog | `machine_v2/log/` (ou `machine_v1/log/`) |
+| Un compte rendu de rencontre, une nouvelle du projet | `10_journal/` |
 | Une fiche technique (PDF) | `11_references/fiches_techniques/<composant>/` |
 | Une ancienne version qu'on ne veut pas perdre | `archives/` |
 
@@ -68,7 +69,7 @@ journal : entrée du 2026-12-20, essai d'étalonnage du pH
 
 ## 5. Fichiers volumineux et formats
 
-- **Vidéos** : jamais dans Git. Les publier sur YouTube (non répertorié si besoin) et ajouter le lien dans [l'index des vlogs](10_journal/vlog/README.md).
+- **Vidéos** : jamais dans Git. Les publier sur YouTube (non répertorié si besoin) et ajouter le lien dans le [log de la machine](machine_v2/log/README.md).
 - **Photos** : réduire à ~2 Mo maximum quand c'est possible avant de les ajouter.
 - **CAO** : committer les fichiers sources *et* un export neutre (STEP pour la 3D, PDF pour les plans et les schémas), pour que tout le monde puisse les ouvrir sans le logiciel d'origine.
 - Si les fichiers CAO deviennent nombreux ou lourds (> 50 Mo), passer à **Git LFS**. C'est une décision d'équipe à consigner dans le [registre des décisions](00_gestion_projet/registre_decisions.md).
@@ -79,6 +80,10 @@ journal : entrée du 2026-12-20, essai d'étalonnage du pH
 - **Données personnelles** des clients (adresse, téléphone, courriel) (le dépôt est public). Utiliser un identifiant client et garder les coordonnées ailleurs.
 - **Informations bancaires** : masquer les numéros de carte et de compte sur les reçus avant de les numériser.
 
-## 7. Documenter au fil de l'eau
+## 7. Licence des contributions
 
-Une règle simple : **si ce n'est pas dans le dépôt, ça n'existe pas.** Une décision prise de vive voix va dans le [registre des décisions](00_gestion_projet/registre_decisions.md). Une mesure faite sur le banc va dans [07_essais](machine_v2/07_essais/README.md). Une journée de travail mérite trois lignes dans le [journal](10_journal/).
+Le projet est sous [licence MIT](LICENSE). En proposant une contribution, on accepte qu'elle soit publiée sous cette licence, tout en **gardant ses droits d'auteur**. N'ajouter que du contenu dont on est l'auteur ou dont la licence le permet.
+
+## 8. Documenter au fil de l'eau
+
+Une règle simple : **si ce n'est pas dans le dépôt, ça n'existe pas.** Une décision prise de vive voix va dans le [registre des décisions](00_gestion_projet/registre_decisions.md). Une mesure faite sur le banc va dans [07_essais](machine_v2/07_essais/README.md). Une journée de travail mérite trois lignes dans le [log de la machine](machine_v2/log/README.md).

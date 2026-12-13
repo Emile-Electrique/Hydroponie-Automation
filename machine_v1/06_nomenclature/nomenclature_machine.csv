@@ -53,4 +53,3 @@ CON-002,Consommables,Solution de conservation pour électrode de pH (KCl 3 M),1,
 CON-003,Consommables,Solution étalon de conductivité (ex. 1413 µS/cm),1,u,,,Magasin d'hydroponie,,,,,À choisir,,Étalonnage de la CE
 CON-004,Consommables,Nutriments A et B,1,lot,,,Magasin d'hydroponie,,,,,Hors machine,,Prototype 1 : gamme Nutri+ (Flora)
 CON-005,Consommables,Correcteurs pH− et pH+,1,lot,,,Magasin d'hydroponie,,,,,Hors machine,,
-OPT-001,Options,Lampe horticole à spectre dynamique,0,u,Projet séparé,Voir le dépôt de la lampe,,,https://github.com/Emile-Electrique/Dynamic-Spectrum-Horticulture-Lamp,,,Option,Tout éclairage horticole 120 V,Non requise au fonctionnement (DEC-006)

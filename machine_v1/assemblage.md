@@ -31,6 +31,6 @@ Fer à souder, multimètre, pince à dénuder, pince à sertir (cosses et embout
 
 | Intérieur câblé (prototype 1) | Façade avant |
 |---|---|
-| <img src="../10_journal/photos/2026/PXL_20260508_174301336.jpg" width="100%"> | <img src="../10_journal/photos/2026/PXL_20260327_035023007.jpg" width="70%"> |
+| <img src="log/photos/PXL_20260508_174301336.jpg" width="100%"> | <img src="log/photos/PXL_20260327_035023007.jpg" width="70%"> |
 
 Pour l'interconnexion complète, voir le [diagramme de branchement](03_electrique/README.md#diagramme-de-branchement-complet).

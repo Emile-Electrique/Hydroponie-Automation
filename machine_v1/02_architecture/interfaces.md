@@ -1,6 +1,6 @@
 # Interfaces du système
 
-Ce document décrit **tout ce qui se branche sur quoi** : connecteurs de la carte de contrôle, broches de l'ESP32, prises 120 V, protocole réseau et interface optionnelle avec la lampe horticole. C'est la référence pour câbler, dépanner ou écrire le micrologiciel.
+Ce document décrit **tout ce qui se branche sur quoi** : connecteurs de la carte de contrôle, broches de l'ESP32, prises 120 V et protocole réseau. C'est la référence pour câbler, dépanner ou écrire le micrologiciel.
 
 > ⚠️ Ce tableau reflète la **carte de contrôle rév. A** (schéma KiCad). Certaines affectations doivent encore être confirmées sur la machine réelle : voir PO-02 à PO-06 et PO-15 dans les [points ouverts](../../00_gestion_projet/points_ouverts.md).
 
@@ -103,26 +103,7 @@ L'ESP32 et l'ordinateur de supervision échangent des **commandes courtes et lis
 
 > La syntaxe exacte (transport, format des messages, codes d'erreur) sera documentée ici dès que le code du micrologiciel sera versionné (PO-01). Pour chaque commande, indiquer : nom, paramètres et limites, réponse attendue, erreurs possibles, exemple.
 
-## 5. Interface avec la lampe horticole (optionnelle)
-
-La lampe horticole à spectre dynamique est un **projet distinct** ([dépôt de la lampe](https://github.com/Emile-Electrique/Dynamic-Spectrum-Horticulture-Lamp)). La machine hydroponique peut l'utiliser comme **un instrument parmi d'autres**, mais elle n'en dépend jamais (voir [DEC-006](../../00_gestion_projet/registre_decisions.md#dec-006--la-machine-est-indépendante-du-projet-de-lampe)).
-
-### Deux niveaux d'intégration
-
-| Niveau | Principe | Ce que la machine fait | Ce que la lampe fait |
-|---|---|---|---|
-| **1. Charge simple** | La lampe est branchée sur une sortie d'éclairage, comme n'importe quel luminaire. | Met la lampe sous tension ou hors tension selon l'horaire. | Applique sa propre recette lumineuse de façon autonome. |
-| **2. Coordination logicielle** | Le serveur de supervision dialogue avec la lampe par le réseau. | Enregistre l'état de la lampe (intensité, spectre, recette en cours) **à côté** des données de la solution, et peut lui transmettre un horaire ou une recette. | Expose son interface réseau, définie et documentée dans son propre dépôt. |
-
-### Règles de l'interface
-
-1. **Aucune dépendance** : sans lampe, ou si la lampe ne répond pas, la machine continue de fonctionner normalement avec l'éclairage par défaut.
-2. **Alimentation séparée** : la lampe garde sa propre alimentation. Elle n'est jamais alimentée par le 12 V de la machine.
-3. **Puissance** : vérifier que le courant de la lampe respecte la limite de la sortie d'éclairage utilisée (PO-13).
-4. **Données** : en mode coordonné, les données lumineuses sont horodatées avec la même horloge que les mesures de la solution. C'est ce qui permet de comparer des stratégies d'éclairage et de nutrition sur un même cycle de culture.
-5. **Version** : la version de l'interface réseau de la lampe utilisée par le serveur est notée dans le code du serveur et dans ce document.
-
-## 6. Interfaces hydrauliques
+## 5. Interfaces hydrauliques
 
 | Interface | Description | Détail |
 |---|---|---|

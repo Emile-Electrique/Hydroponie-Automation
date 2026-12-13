@@ -1,12 +1,30 @@
 # V2 · 06 · Nomenclature (BOM)
 
-[`nomenclature_machine.csv`](nomenclature_machine.csv) est prêt, mais **ne contient encore aucune pièce**. Les colonnes, les identifiants et les statuts sont les mêmes qu'en V1 : voir les [règles de la nomenclature](../../machine_v1/06_nomenclature/README.md). Les [fournisseurs](../../08_production/fournisseurs.csv) sont communs aux deux versions.
+[`nomenclature_machine.csv`](nomenclature_machine.csv) contient les pièces choisies jusqu'ici : **la mesure et le dosage**. Les colonnes et les statuts sont les mêmes qu'en V1 ([règles](../../machine_v1/06_nomenclature/README.md)). Les [fournisseurs](../../08_production/fournisseurs.csv) sont communs.
 
-## Par où commencer
-1. **Saisir les nouveaux instruments déjà commandés** (PO-18) : fabricant, référence, fournisseur, prix, date. Statut : « À confirmer » tant qu'ils ne sont pas qualifiés par l'essai ESS-16.
-2. Ajouter leur fiche technique dans [`11_references/fiches_techniques/`](../../11_references/README.md).
-3. Enregistrer l'achat dans le [registre des dépenses](../../09_finances/registre_depenses.csv), avec la destination `V2`.
-4. Copier depuis la [nomenclature de la V1](../../machine_v1/06_nomenclature/nomenclature_machine.csv) les lignes des pièces reprises.
+## Pièces choisies
 
-## Identifiants
-Une pièce **identique** à celle de la V1 garde son identifiant. Une pièce **différente** prend un nouveau numéro, même si elle remplit la même fonction. Exemple : le nouveau capteur de pH ne peut pas s'appeler `CAP-001`. Les nouveaux numéros de la V2 commencent à **201** (`CAP-201`, `ELE-201`…), pour qu'aucun numéro ne désigne deux pièces.
+| ID | Pièce | Lien | Ce qu'il reste à vérifier |
+|---|---|---|---|
+| CAP-201 | Transmetteur PHEC 5-en-1 | [Manuel](../../11_references/fiches_techniques/capteur_5_en_1/PHEC_5-en-1_manuel_V1.1.pdf) | Fournisseur et prix (PO-18) |
+| CAP-202 | Électrode de pH | | Variante reçue (PO-18) |
+| CAP-203 | Électrode de conductivité | | **Constante K** (PO-23, ci-dessous) |
+| ELE-201 | Module RS485 | [Amazon](https://www.amazon.ca/dp/B0CTR3VWSX) | Puce et tension de 3,3 V (PO-25) |
+| ACT-201 | Pompes doseuses INTLLAB | [Amazon](https://www.amazon.ca/dp/B07Q1C3PW2) | Variante, débit, courant (PO-26) |
+| HYD-201 | Tubes de dosage | [Amazon](https://www.amazon.ca/dp/B0H6G4DDML) | Diamètres et matériau (PO-26) |
+
+## Constante K de l'électrode de conductivité (PO-23)
+
+Elle est inscrite sur l'électrode, et sur l'écran du transmetteur s'il en a un (« EC-1.0 » ou « EC-10 »). Elle fixe à la fois la plage et l'exactitude, annoncée à ±1 % de la **pleine échelle** :
+
+| Électrode | Plage | Exactitude | Erreur à 1,5 mS/cm | Convient pour |
+|:-:|---|---|:-:|---|
+| K = 1 | 0 à 2,0 mS/cm | ±0,02 mS/cm | ±1,3 % | Laitue et verdures, si la CE reste sous 2 mS/cm |
+| K = 10 | 0 à 20 mS/cm | ±0,20 mS/cm | ±13 % | Cultures plus exigeantes (tomate…), mais hors de la cible de ±5 % |
+
+Aucune des deux ne couvre à la fois la plage de 0 à 5 mS/cm **et** l'exactitude de ±5 % du [cahier des charges](../01_cahier_des_charges/README.md). Pour de la laitue, **K = 1 est le meilleur choix**.
+
+## Ajouter une pièce
+- Une pièce **identique** à celle de la V1 garde son identifiant : copier sa ligne depuis la [nomenclature de la V1](../../machine_v1/06_nomenclature/nomenclature_machine.csv).
+- Une pièce **différente** prend un nouveau numéro, à partir de **201** (`CAP-204`, `ELE-202`…).
+- Enregistrer l'achat dans le [registre des dépenses](../../09_finances/registre_depenses.csv), avec la destination `V2`.

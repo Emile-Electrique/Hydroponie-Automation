@@ -8,12 +8,13 @@ Priorité : 🔴 bloquant pour la phase en cours · 🟠 important · 🟢 amél
 
 | ID | Prio. | Sujet | Constat | Action proposée |
 |---|:-:|---|---|---|
-| PO-18 | 🔴 | Nouveaux instruments | Ils sont commandés, mais aucune référence n'est notée dans le dépôt. | Les saisir dans la [nomenclature de la V2](../machine_v2/06_nomenclature/README.md) et dans le [registre des dépenses](../09_finances/registre_depenses.csv) ; ajouter les fiches techniques. |
-| PO-19 | 🔴 | Instruments non fiables de la V1 | La raison du passage à la V2 n'est pas documentée : quels instruments, quels symptômes, quelles mesures ? | Compléter l'[entrée de journal](../10_journal/2026/2026-12-13_passage-a-la-v2.md) pendant que c'est frais, pour fixer les critères de l'essai [ESS-16](../machine_v2/07_essais/README.md). |
-| PO-20 | 🔴 | Reprise de la V1 | On ne sait pas encore ce qui est repris, modifié ou remplacé (carte, pompes, relais, logiciel…). | Remplir le tableau du [README de la V2](../machine_v2/README.md). |
-| PO-21 | 🟠 | Nouvelle structure | La structure a évolué, sans plan ni description dans le dépôt. | Ajouter un croquis ou des photos dans la [section mécanique](../machine_v2/04_mecanique/README.md). |
-| PO-17 | 🟠 | Licence open source | Le projet est déclaré open source, mais aucun fichier `LICENSE` n'existe. Sans licence, personne n'a légalement le droit de réutiliser le contenu. | Choisir une licence. Plus simple maintenant, tant qu'il n'y a qu'un seul auteur. |
-| PO-22 | 🟠 | Entente | Quatre points restent ambigus : heures passées, calcul des parts, seuil de profitabilité, ordre des paiements. | En discuter, puis compléter l'[entente](equipe_et_roles.md#entente-entre-collaborateurs). |
+| PO-23 | 🔴 | Constante K de l'électrode de conductivité | K = 1 plafonne à 2 mS/cm ; K = 10 n'est exacte qu'à ±0,2 mS/cm. Aucune ne couvre toutes les cibles du cahier des charges. | Lire la valeur inscrite sur l'électrode reçue ; choisir selon la culture ([comparaison](../machine_v2/06_nomenclature/README.md#constante-k-de-lélectrode-de-conductivité-po-23)). |
+| PO-24 | 🟠 | Oxygène dissous en V2 | Le capteur 5-en-1 ne mesure pas l'oxygène dissous, encore prévu par l'exigence EF-03. | Décider : garder le Surveyor de la V1, choisir un autre capteur ou abandonner EF-03. S'il est gardé, l'inclure dans le test d'interférence d'ESS-16. |
+| PO-25 | 🟠 | Module RS485 | La puce et la tension de fonctionnement n'ont pas été vérifiées. | Lire le marquage de la puce ; confirmer le fonctionnement en 3,3 V avant de le relier à l'ESP32. |
+| PO-26 | 🟠 | Pompes et tubes | Les variantes achetées ne sont pas notées : débit et courant des pompes, diamètres et matériau des tubes. | Compléter la [nomenclature de la V2](../machine_v2/06_nomenclature/README.md) ; vérifier que les tubes résistent aux correcteurs de pH. |
+| PO-18 | 🟠 | Achat du capteur PHEC | Fournisseur, prix, version avec ou sans afficheur et type d'électrodes non notés. | Compléter la nomenclature et le [registre des dépenses](../09_finances/registre_depenses.csv). |
+| PO-20 | 🟠 | Reprise de la V1 | Mesure et dosage sont choisis. Restent la carte, les relais, le boîtier et le logiciel. | Compléter le tableau du [README de la V2](../machine_v2/README.md). |
+| PO-21 | 🟠 | Structure V2 | Les modèles v4 et v5 sont dans le dépôt, sans cotes ni matériaux. Le support de culture fait-il partie de la machine vendue ? | Compléter la [section mécanique](../machine_v2/04_mecanique/README.md). |
 
 ## Machine V1 : relevés lors de la restructuration du dépôt (2026-12-13)
 
@@ -25,7 +26,7 @@ La V1 n'étant plus la version principale, seul PO-01 reste urgent. PO-04, PO-05
 |---|:-:|---|---|---|
 | PO-01 | 🔴 | Sources absentes | Le dépôt ne contient ni le code du micrologiciel ESP32, ni celui du serveur et de l'interface web, ni les fichiers sources KiCad (`.kicad_sch`, `.kicad_pcb`). Seuls les exports sont présents. | Versionner le code dans [05_logiciel](../machine_v1/05_logiciel/) et les sources KiCad dans [03_electrique/carte_de_controle/kicad](../machine_v1/03_electrique/carte_de_controle/kicad/). |
 | PO-02 | 🟠 | Affectation des GPIO des pompes | L'ancien README (prototype filaire) indiquait pompes 1 à 4 = GPIO 4, 2, 15, 16. Sur la carte rév. A, les grilles G1 à G5 sont reliées aux GPIO 17, 16, 15, 2 et 4. D'après le placement, P1 = G1 (GPIO 17) … P4 = G4 (GPIO 2) et F1 = G5 (GPIO 4). | Confirmer par essai (activer chaque GPIO et noter la sortie qui réagit), puis corriger le [tableau des E/S](../machine_v1/02_architecture/interfaces.md). |
-| PO-03 | 🟠 | Commande de masse du capteur de CE | L'ancien README décrit un MOSFET sur GPIO 17 qui coupe la masse du capteur de conductivité. Sur la carte rév. A, GPIO 17 commande la pompe P1, et ce circuit n'existe plus. | Décider si la fonction est abandonnée ou à réintégrer en rév. B (registre des décisions). |
+| PO-03 | 🟢 | Commande de masse du capteur de CE | L'ancien README décrit un MOSFET sur GPIO 17 qui coupe la masse du capteur de conductivité, notamment pour étudier l'interférence entre le pH et la CE. Sur la carte rév. A, GPIO 17 commande la pompe P1, et ce circuit n'existe plus. | Sans objet en V2, où un seul appareil fait les deux mesures (DEC-011). |
 | PO-04 | 🟠 | Relais et prises 120 V | Le *diagramme des sorties* relie SSR1 à la prise AC (pompe submersible). Le *diagramme de branchement* relie le relais 3 à la prise AC, et les relais 1 et 2 aux sorties C7. | Vérifier le câblage réel, corriger le diagramme erroné et marquer les prises sur le boîtier. |
 | PO-05 | 🟠 | Quatre capteurs pour trois entrées analogiques | Il y a 4 capteurs (pH, OD, CE, température) mais 3 entrées A1–A3. Le *diagramme des entrées* place la température sur A2. Le *diagramme de branchement* montre plutôt l'OD et la CE. | Fixer l'affectation définitive. La sonde DS18B20 est **numérique** (bus 1-Wire) et pourrait utiliser une autre broche libre. |
 | PO-06 | 🟠 | R14 et sonde DS18B20 | Le schéma place R14 = 150 Ω entre A2 et la masse (shunt 4–20 mA). Un bus 1-Wire exige au contraire une résistance de **rappel au +3,3 V** (≈ 4,7 kΩ). La DS18B20 ne peut pas fonctionner sur A2 tant que R14 est en place. | Ne pas monter R14 si A2 sert à la DS18B20, ou déplacer la sonde. |
@@ -50,4 +51,6 @@ La V1 n'étant plus la version principale, seul PO-01 reste urgent. PO-04, PO-05
 
 | ID | Date | Résolution |
 |---|---|---|
-| | | |
+| PO-17 | 2026-12-13 | Licence MIT ajoutée ([DEC-012](registre_decisions.md)). |
+| PO-19 | 2026-12-13 | Cause documentée : le pH était fortement perturbé quand la sonde de conductivité était dans l'eau ([log de la V2](../machine_v2/log/2026-12-13_passage-a-la-v2.md)). |
+| PO-22 | 2026-12-13 | Les 4 points de l'[entente](equipe_et_roles.md#entente-entre-collaborateurs) sont précisés. |

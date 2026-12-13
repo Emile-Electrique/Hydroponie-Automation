@@ -1,1 +1,10 @@
 ﻿ID,Catégorie,Désignation,Qté,Unité,Fabricant,Réf. fabricant,Fournisseur suggéré,Réf. fournisseur,Lien,Prix unitaire (CAD),Date du prix,Statut,Remplacement possible,Remarques
+CAP-201,Capteurs,"Transmetteur 5-en-1 (pH, CE, température, TDS, salinité), RS485 Modbus, 9–24 V, rail DIN",1,u,Non indiqué dans le manuel,PHEC Five-in-One Sensor (manuel V1.1),,,,,,À confirmer,,"PO-18 : fournisseur, prix et version avec ou sans afficheur. DEC-011"
+CAP-202,Capteurs,"Électrode de pH, connecteur BNC, filetage G 3/4″, câble 5 m",1,u,,,Avec CAP-201,,,,,À confirmer,Électrode de pH compatible BNC,"Pièce d'usure : garantie de 3 mois. Quatre variantes au manuel (standard, PTFE, désulfuration, haute température)"
+CAP-203,Capteurs,"Électrode de conductivité avec NTC 10 kΩ, filetage G 1/2″, câble 5 m",1,u,,,Avec CAP-201,,,,,À confirmer,,PO-23 : constante K à vérifier (K = 1 plafonne à 2000 µS/cm)
+ELE-201,Électronique,"Module RS485 vers TTL bidirectionnel, commutation automatique",1,u,Hutomwua,,Amazon,B0CTR3VWSX,https://www.amazon.ca/dp/B0CTR3VWSX,,,À confirmer,"Module RS485 à puce MAX3485, 3,3 V","PO-25 : vérifier la puce et le fonctionnement en 3,3 V"
+ACT-201,Actionneurs,Pompe doseuse péristaltique 12 V c.c.,4,u,INTLLAB,,Amazon,B07Q1C3PW2,https://www.amazon.ca/dp/B07Q1C3PW2,,,À confirmer,,"Quantité reprise de la V1. PO-26 : variante, débit et courant"
+HYD-201,Hydraulique,Tube pour les lignes de dosage,,m,,,Amazon,B0H6G4DDML,https://www.amazon.ca/dp/B0H6G4DDML,,,À confirmer,,"PO-26 : diamètres intérieur et extérieur, matériau, longueur"
+CON-001,Consommables,"Solutions tampons pH 4,00 / 6,86 / 9,18",1,lot,,,Amazon / magasin d'hydroponie,,,,,À confirmer,,Étalonnage du pH ; à fournir avec chaque machine
+CON-201,Consommables,"Solution étalon de conductivité : 1408 µS/cm (K = 1) ou 12,85 mS/cm (K = 10)",1,u,,,,,,,,À choisir,,Dépend de PO-23. Utiliser exactement la valeur prévue pour l'électrode
+CON-002,Consommables,Solution de conservation pour électrode de pH (KCl 3 M),1,u,,,Magasin d'hydroponie,,,,,À choisir,,

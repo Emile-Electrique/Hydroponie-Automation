@@ -5,7 +5,7 @@ La carte de contrôle ne fait qu'une partie du travail : la machine s'inscrit da
 ## Installation de référence (prototype 1)
 
 <p align="center">
-  <img src="../../../10_journal/photos/2026/PXL_20260508_174251122.jpg" alt="Support de culture et réservoir" width="70%">
+  <img src="../../log/photos/PXL_20260508_174251122.jpg" alt="Support de culture et réservoir" width="70%">
 </p>
 
 | Élément | Description |

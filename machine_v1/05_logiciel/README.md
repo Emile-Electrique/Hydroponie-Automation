@@ -26,7 +26,6 @@ Le logiciel se répartit sur deux machines, conformément à l'[architecture](..
 - Base de données horodatée : mesures, doses, commandes, alarmes, changements d'étalonnage.
 - Interface web : mesures en direct, commande des pompes, réglages de la nutrition, circulation et éclairage, configuration, graphiques historiques, export des données, diagnostic.
 - Horaires quotidiens et logique de régulation (introduite par étapes).
-- Coordination optionnelle avec la lampe horticole ([interface](../02_architecture/interfaces.md#5-interface-avec-la-lampe-horticole-optionnelle)).
 - À terme : caméras, capteurs d'ambiance, notifications.
 
 ## Données enregistrées

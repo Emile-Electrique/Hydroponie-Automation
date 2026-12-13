@@ -26,12 +26,13 @@ Légende : ✅ terminée · 🟡 en cours · ⚪ à faire · ⏹ arrêtée
 # Machine V2 (version principale)
 
 ## V2 · Phase 0 : Conception 🟡 (en cours)
-- [x] Nouveaux instruments commandés.
-- [ ] Consigner les problèmes constatés sur les instruments de la V1 (PO-19).
-- [ ] Saisir les nouveaux instruments dans la [nomenclature de la V2](../machine_v2/06_nomenclature/README.md) (PO-18).
-- [ ] **Qualifier chaque instrument sur banc** avant de l'intégrer ([ESS-16](../machine_v2/07_essais/README.md)).
-- [ ] Décider ce qui est repris de la V1 ([tableau](../machine_v2/README.md), PO-20).
-- [ ] Décrire la nouvelle structure (PO-21).
+- [x] Cause des mesures non fiables de la V1 identifiée : interférence entre la conductivité et le pH.
+- [x] Capteur choisi : [PHEC 5-en-1 en RS485](registre_decisions.md) (DEC-011), pompes et tubes de dosage choisis.
+- [ ] Vérifier la constante K de l'électrode et le module RS485 (PO-23, PO-25).
+- [ ] **Qualifier le capteur sur banc** avant de l'intégrer ([ESS-16](../machine_v2/07_essais/README.md)).
+- [ ] Décider de la mesure de l'oxygène dissous (PO-24).
+- [ ] Décider ce qui est repris de la V1 : carte, relais, boîtier, logiciel (PO-20).
+- [ ] Documenter la structure des modèles v4 et v5 (PO-21).
 - [ ] Réviser le [cahier des charges](../machine_v2/01_cahier_des_charges/README.md).
 - **Jalon** : instruments qualifiés, architecture et structure arrêtées.
 
@@ -73,7 +74,7 @@ Chaque étape n'est activée qu'après validation de la précédente :
 ## V2 · Phase 6 : Autonomie du projet ⚪
 À envisager seulement lorsque les ventes la justifient ([DEC-010](registre_decisions.md)) :
 - Incorporation, avec règlement des parts de chacun.
-- Remboursement des contributions financières ([entente](equipe_et_roles.md#entente-entre-collaborateurs)).
+- Partage des revenus selon la part de chacun, une fois les contributions remboursées ([entente](equipe_et_roles.md#entente-entre-collaborateurs)).
 - Passage éventuel du dépôt en privé.
 
 ---
@@ -84,13 +85,12 @@ Chaque étape n'est activée qu'après validation de la précédente :
 |---|---|---|
 | 0 : Concept ✅ | avant mars 2026 | Besoin défini, architecture ESP32 et ordinateur de supervision retenue |
 | 1 : Prototype ✅ | mars à juin 2026 | Boîtier, carte de contrôle rév. A, câblage, installation ; première culture de laitue en juin 2026 |
-| 2 : Instrumentation fiable ⏹ | arrêtée | Les instruments se sont révélés non fiables : l'équipe passe à la V2 ([DEC-008](registre_decisions.md)) |
+| 2 : Instrumentation fiable ⏹ | arrêtée | La sonde de conductivité perturbait la mesure du pH : l'équipe passe à la V2 ([DEC-008](registre_decisions.md)) |
 
 **Ce qu'il reste utile de faire sur la V1 :**
 - [ ] Versionner le code et les sources KiCad existants (PO-01) : ils peuvent servir de base à la V2.
-- [ ] Consigner les problèmes des instruments (PO-19).
 
 ---
 
 ## Évolutions envisagées (non planifiées)
-Mesure du niveau du réservoir et appoint d'eau automatique, détection de fuite, confirmation de débit, température et humidité de l'air, suivi du niveau des bidons de nutriments, caméra et suivi photographique de la croissance, alarmes et notifications, accès à distance, plusieurs zones de culture, nœuds supplémentaires, intégration avec la lampe horticole à spectre dynamique.
+Mesure du niveau du réservoir et appoint d'eau automatique, détection de fuite, confirmation de débit, température et humidité de l'air, suivi du niveau des bidons de nutriments, caméra et suivi photographique de la croissance, alarmes et notifications, accès à distance, plusieurs zones de culture, nœuds supplémentaires.

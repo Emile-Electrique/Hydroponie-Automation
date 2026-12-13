@@ -9,17 +9,18 @@ Une décision n'est jamais effacée : si on change d'avis, on ajoute une nouvell
 | ID | Date | Titre | Portée | Statut |
 |---|---|---|---|---|
 | DEC-001 | 2026-03 | ESP32 comme nœud de commande, ordinateur pour la supervision | V1 | À réévaluer pour la V2 |
-| DEC-002 | 2026-03 | Mesure du pH par transmetteur industriel 4–20 mA | V1 | À réévaluer pour la V2 |
+| DEC-002 | 2026-03 | Mesure du pH par transmetteur industriel 4–20 mA | V1 | Remplacée par DEC-011 pour la V2 |
 | DEC-003 | 2026-03 | Relais statiques pour les charges 120 V c.a. | V1 | À réévaluer pour la V2 |
 | DEC-004 | 2026-04 | Sorties 12 V par MOSFET côté bas sur la carte de contrôle | V1 | À réévaluer pour la V2 |
 | DEC-005 | 2026-03 | Automatisation introduite par étapes, en commençant par le mode supervisé | Projet | Acceptée |
-| DEC-006 | 2026-12-13 | La machine est indépendante du projet de lampe | Projet | Acceptée |
 | DEC-007 | 2026-12-13 | Dépôt en français, structuré par étapes d'ingénierie | Projet | Acceptée, complétée par DEC-008 |
 | DEC-008 | 2026-12-13 | La V2 devient la version principale, la V1 reste modifiable | Projet | Acceptée |
-| DEC-009 | 2026-12-13 | Entente entre collaborateurs | Projet | Acceptée, 4 points à préciser |
-| DEC-010 | 2026-12-13 | Projet open source et dépôt public, jusqu'à une éventuelle incorporation | Projet | Acceptée, licence à choisir |
+| DEC-009 | 2026-12-13 | Entente entre collaborateurs | Projet | Acceptée |
+| DEC-010 | 2026-12-13 | Projet open source et dépôt public, jusqu'à une éventuelle incorporation | Projet | Acceptée |
+| DEC-011 | 2026-12-13 | Capteur intégré PHEC 5-en-1 en RS485 pour le pH, la conductivité et la température | V2 | Acceptée, à valider par ESS-16 |
+| DEC-012 | 2026-12-13 | Licence MIT | Projet | Acceptée |
 
-> **DEC-001 à DEC-005 ont été reconstituées après coup**, à partir des schémas et de l'ancien README. Leurs dates sont approximatives et leurs justifications restent à confirmer par Emile-Electrique.
+> **DEC-001 à DEC-005 ont été reconstituées après coup**, à partir des schémas et de l'ancien README. Leurs dates sont approximatives et leurs justifications restent à confirmer par Emile-Electrique. Le numéro DEC-006 a été retiré et n'est pas réutilisé.
 
 ---
 
@@ -48,11 +49,6 @@ Une décision n'est jamais effacée : si on change d'avis, on ajoute une nouvell
 - **Décision** : la machine démarre en mode supervisé (l'humain décide de chaque dose), et chaque niveau d'automatisation n'est activé qu'après validation du précédent (voir la phase 3 de la [feuille de route](feuille_de_route.md)).
 - **Justification** : une erreur de capteur ou d'algorithme peut nuire aux plantes. Il faut connaître le comportement réel du système avant de lui confier des décisions.
 
-## DEC-006 : La machine est indépendante du projet de lampe
-- **Contexte** : le projet de lampe horticole à spectre dynamique est mené en parallèle et pourrait éclairer les cultures.
-- **Décision** : la machine hydroponique est un projet distinct, avec son propre dépôt, sa propre nomenclature et ses propres finances. La lampe est un **instrument optionnel** : la machine doit fonctionner avec n'importe quel éclairage branché sur ses sorties.
-- **Conséquences** : l'interface avec la lampe est décrite dans [interfaces.md](../machine_v1/02_architecture/interfaces.md#5-interface-avec-la-lampe-horticole-optionnelle) et la lampe n'apparaît dans la nomenclature qu'en option. Les dossiers hérités de la lampe ont été retirés du dépôt.
-
 ## DEC-007 : Dépôt en français, structuré par étapes d'ingénierie
 - **Décision** : documentation en français, dossiers numérotés du besoin (`01`) jusqu'à la production (`08`), avec finances et journal dans le même dépôt.
 - **Justification** : faciliter la collaboration au sein d'une équipe francophone et faire du dépôt une référence complète pour fabriquer une machine sur commande.
@@ -66,15 +62,31 @@ Une décision n'est jamais effacée : si on change d'avis, on ajoute une nouvell
 ## DEC-009 : Entente entre collaborateurs
 - **Contexte** : le projet réunit des amis et pourrait un jour générer des ventes.
 - **Décision** : adopter les principes énoncés par Emile-Electrique, créateur du projet. Ils sont détaillés dans [équipe et rôles](equipe_et_roles.md#entente-entre-collaborateurs).
-- **Conséquences** : les contributions financières sont suivies dans les [finances](../09_finances/README.md). Les heures ne comptent pas comme un apport tant que le système n'est pas profitable. Quatre points restent à préciser (PO-22).
+- **Conséquences** : les contributions financières sont suivies dans les [finances](../09_finances/README.md). Les heures ne comptent pas comme un apport tant que le système n'est pas profitable.
 
 ## DEC-010 : Projet open source et dépôt public, jusqu'à une éventuelle incorporation
 - **Décision** : le projet est open source et le dépôt est public, administré par Emile-Electrique. Lorsque les ventes justifieront l'autonomie du projet, il pourra être incorporé et le dépôt devenir privé. Ce n'est pas prévu à court terme.
 - **Conséquences** :
   - Tout ce qui est dans le dépôt est visible par tous, y compris les montants et les reçus.
-  - Il faut **ajouter une licence** (PO-17) : sans elle, le code est public, mais personne n'a légalement le droit de le réutiliser.
+  - La licence retenue est la licence MIT (DEC-012).
   - Rendre le dépôt privé plus tard **ne retire pas** les droits déjà accordés sur les versions publiées.
   - Comme chaque document appartient à son créateur, la future entreprise aura besoin de l'accord de chacun pour exploiter son travail (risque R-12).
+
+## DEC-011 : Capteur intégré PHEC 5-en-1 en RS485
+- **Contexte** : sur la V1, la mesure du pH était fortement perturbée dès que la sonde de conductivité était dans l'eau. Les deux appareils étaient séparés et partageaient la même solution.
+- **Décision** : utiliser un seul transmetteur pour le pH, la conductivité et la température, le PHEC 5-en-1, relié à l'ESP32 par un module RS485.
+- **Justification** : un appareil conçu pour mesurer les deux grandeurs ensemble devrait éviter cette interférence. Le manuel annonce une alimentation et une liaison RS485 isolées. La liaison numérique supprime aussi les erreurs de conversion analogique de l'ESP32.
+- **Conséquences** :
+  - Remplace DEC-002 pour la V2. La carte n'a plus besoin d'entrées analogiques pour ces mesures, seulement de 2 broches ([interfaces](../machine_v2/02_architecture/interfaces.md)).
+  - L'absence d'interférence reste **à prouver** : c'est la première étape de l'essai [ESS-16](../machine_v2/07_essais/README.md).
+  - Une seule panne fait perdre toutes les mesures (risque R-13).
+  - Ce capteur ne mesure pas l'oxygène dissous (PO-24).
+
+## DEC-012 : Licence MIT
+- **Contexte** : le projet est open source (DEC-010), mais n'avait pas de licence.
+- **Décision** : publier le contenu du dépôt sous [licence MIT](../LICENSE).
+- **Justification** : licence simple et permissive, déjà utilisée par Emile-Electrique pour son dépôt KiCad. Elle permettra aussi à une future entreprise de réutiliser le travail de chacun.
+- **Conséquences** : chaque contributeur garde ses droits d'auteur et publie sa contribution sous MIT. Ce qui est publié sous cette licence le reste, même si le dépôt devient privé. Les fiches techniques des fabricants ne sont pas couvertes.
 
 ---
 

@@ -54,7 +54,7 @@ flowchart LR
 | Cumul du temps de marche de chaque pompe | Horaires d'éclairage et de circulation |
 | Validation des commandes reçues (format, limites) | Calculs de régulation et recommandations de dosage |
 | État sûr au démarrage et en cas de perte de liaison | Alarmes, journal des événements, coefficients d'étalonnage |
-| Affichage local sur l'écran TFT | Coordination avec d'autres instruments (ex. la lampe) |
+| Affichage local sur l'écran TFT | |
 
 **Pourquoi ce découpage ?** Une dose en cours ne doit pas dépendre du réseau : l'ESP32 l'arrête lui-même au bout du temps prévu. À l'inverse, l'interface et les algorithmes évoluent souvent : on les modifie sur l'ordinateur sans reprogrammer la carte. Voir [DEC-001](../../00_gestion_projet/registre_decisions.md#dec-001--esp32-comme-nœud-de-commande-ordinateur-pour-la-supervision).
 
@@ -115,4 +115,4 @@ Le bloc d'alimentation fournit 10 A : la marge est très large. Un bloc plus pet
 
 ## 8. Décisions d'architecture
 
-Les choix structurants (ESP32 et ordinateur, transmetteur 4–20 mA, relais statiques, sorties MOSFET côté bas, automatisation progressive, indépendance vis-à-vis de la lampe) sont justifiés dans le [registre des décisions](../../00_gestion_projet/registre_decisions.md).
+Les choix structurants (ESP32 et ordinateur, transmetteur 4–20 mA, relais statiques, sorties MOSFET côté bas, automatisation progressive) sont justifiés dans le [registre des décisions](../../00_gestion_projet/registre_decisions.md).

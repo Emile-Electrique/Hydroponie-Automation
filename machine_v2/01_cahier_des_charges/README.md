@@ -45,8 +45,8 @@ Méthodes de vérification : **E** = essai, **I** = inspection, **A** = analyse,
 | ID | Exigence | Cible | Vérif. | Essai |
 |---|---|---|:-:|---|
 | EF-01 | Mesurer le pH de la solution en continu | Plage 0–14 ; exactitude ±0,1 pH après étalonnage *(à valider)* | E | ESS-05 |
-| EF-02 | Mesurer la conductivité électrique | Plage 0–5 mS/cm ; exactitude ±5 % après étalonnage *(à valider)* | E | ESS-06 |
-| EF-03 | Mesurer l'oxygène dissous | Unité et exactitude à fixer selon le capteur retenu | E | ESS-07 |
+| EF-02 | Mesurer la conductivité électrique | Plage 0–5 mS/cm ; exactitude ±5 % après étalonnage *(à valider : aucune électrode du capteur choisi ne respecte les deux, PO-23)* | E | ESS-06 |
+| EF-03 | Mesurer l'oxygène dissous | **À décider** : le capteur 5-en-1 ne mesure pas cette grandeur (PO-24) | E | ESS-07 |
 | EF-04 | Mesurer la température de l'eau | Exactitude ±0,5 °C *(à valider)* | E | ESS-07 |
 | EF-05 | Commander 4 pompes doseuses de façon indépendante, pour une durée demandée | Résolution 10 ms ; répétabilité du volume ±5 % *(à valider)* | E | ESS-08 |
 | EF-06 | Cumuler le temps de marche de chaque pompe, avec remise à zéro individuelle | Écart < 1 % sur 100 doses | E | ESS-08 |
@@ -58,7 +58,7 @@ Méthodes de vérification : **E** = essai, **I** = inspection, **A** = analyse,
 | EF-12 | Enregistrer et horodater mesures (brutes et converties), commandes, doses, changements d'étalonnage et alarmes | Export CSV | E | ESS-11 |
 | EF-13 | Offrir une interface web : mesures en direct, commandes, horaires, graphiques historiques, diagnostic | | D | ESS-10 |
 | EF-14 | Stocker les coefficients d'étalonnage de chaque capteur et de chaque pompe, avec leur date | | I | ESS-05 |
-| EF-15 | Fonctionner avec n'importe quel éclairage horticole branché sur ses sorties ; la lampe à spectre dynamique reste optionnelle | | D | ESS-04 |
+| EF-15 | Fonctionner avec n'importe quel éclairage horticole branché sur ses sorties | | D | ESS-04 |
 
 ## 5. Exigences de sécurité
 
@@ -87,6 +87,7 @@ Méthodes de vérification : **E** = essai, **I** = inspection, **A** = analyse,
 | ENF-07 | Coût matériel unitaire maîtrisé | Cible à fixer ([coût de revient](../../09_finances/cout_de_revient.md)) | A |
 | ENF-08 | Valeurs brutes des capteurs toujours accessibles, en plus des valeurs converties | | I |
 | ENF-09 | **Fiabilité des instruments** : chaque instrument est qualifié sur banc, face à une référence indépendante, avant d'être intégré à la machine | Exactitude, répétabilité et dérive à fixer par instrument *(essai ESS-16)* | E |
+| ENF-10 | **Absence d'interférence** : la présence d'une sonde dans la solution, ou la marche des pompes, ne modifie pas la mesure des autres | Écart de pH < 0,05 *(à valider, essai ESS-16)* | E |
 
 ## 7. Contraintes
 
@@ -100,9 +101,8 @@ Méthodes de vérification : **E** = essai, **I** = inspection, **A** = analyse,
 
 ## 8. Hors du périmètre
 
-- La conception de la lampe horticole à spectre dynamique (projet distinct).
 - Le protocole agronomique (choix des cultures, recettes de nutriments) : la machine l'exécute, mais ne le définit pas.
-- Le support de culture (étagères, plateaux) : la machine s'adapte à l'installation existante.
+- ~~Le support de culture~~ : hors du périmètre en V1, mais le modèle v5 de la V2 l'inclut. **À trancher** (PO-21).
 
 ## 9. Critères d'acceptation d'une machine livrée
 

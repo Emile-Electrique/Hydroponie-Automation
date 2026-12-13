@@ -10,7 +10,7 @@
 ## Le boîtier du prototype 1
 
 <p align="center">
-  <img src="../../10_journal/photos/2026/PXL_20260501_142236701.jpg" alt="Intérieur du boîtier du prototype 1" width="70%">
+  <img src="../log/photos/PXL_20260501_142236701.jpg" alt="Intérieur du boîtier du prototype 1" width="70%">
 </p>
 
 - **Caisson** : bois massif assemblé et teint, ouvert à l'avant et à l'arrière.
@@ -24,9 +24,7 @@
 
 | Fichier | Contenu | Format |
 |---|---|---|
-| [`contraption_v2_v16.usdz`](cao/assemblage/contraption_v2_v16.usdz) | Assemblage daté du 2026-04-06, pendant la construction de la V1. Le « v2 » de son nom semble désigner une itération du modèle 3D, pas la machine V2 *(à confirmer)* | USDZ : s'ouvre directement sur iPhone, iPad ou Mac |
-| [`assemblage_v4.usdz`](cao/assemblage/assemblage_v4.usdz) | Assemblage, version 4 | USDZ |
-| [`assemblage_v5.glb`](cao/assemblage/assemblage_v5.glb) | Assemblage, version 5 | glTF binaire : visionneuse web ou Blender |
+| [`contraption_v2_v16.usdz`](cao/assemblage/contraption_v2_v16.usdz) | Assemblage de la V1, daté du 2026-04-06. Le « v2 » du nom désigne une itération du modèle 3D, pas la machine V2 | USDZ : s'ouvre directement sur iPhone, iPad ou Mac |
 | [`carte_de_controle_3d.step`](cao/composants/carte_de_controle_3d.step) | Carte de contrôle avec ses composants | STEP (exporté de KiCad) |
 | `esp32_30pin.*` | Module ESP32 DevKitC 30 broches | SolidWorks (`.SLDPRT`), Creo (`.prt`), Parasolid (`.x_t`), IGES |
 

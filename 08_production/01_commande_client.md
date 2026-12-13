@@ -25,7 +25,6 @@
 | Pompe submersible de circulation | ☐ Fournie ☐ Client | Débit requis : ___ L/h |
 | Affectation des pompes doseuses | P1 : ___ P2 : ___ P3 : ___ P4 : ___ | [Affectation conseillée en V1](../machine_v1/02_architecture/interfaces.md#affectation-conseillée-des-pompes-doseuses) |
 | Éclairage branché sur les sorties | Voie 1 : ___ W · Voie 2 : ___ W | Vérifier la limite des sorties |
-| Option lampe à spectre dynamique | ☐ Oui ☐ Non | Projet séparé ; [interface](../machine_v1/02_architecture/interfaces.md#5-interface-avec-la-lampe-horticole-optionnelle) |
 | Ordinateur de supervision | ☐ Fourni ☐ Client | Configuration requise à préciser |
 | Consommables de mise en service | ☐ Inclus | Tampons pH, étalon de CE |
 | Installation sur place | ☐ Oui ☐ Non | |

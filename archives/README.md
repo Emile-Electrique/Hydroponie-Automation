@@ -9,4 +9,4 @@ Ce qui n'est plus d'actualité, mais qu'on ne veut pas perdre : anciennes versio
 
 Avant d'archiver un fichier, se demander si l'historique Git ne suffit pas : un fichier simplement modifié reste accessible dans les versions précédentes du dépôt. L'archive sert surtout pour les idées abandonnées et pour garder une version de référence facile à retrouver.
 
-Les photos de suivi du projet ne vont pas ici : elles vont dans le [journal](../10_journal/).
+Les photos de suivi du projet ne vont pas ici : elles vont dans le [log](../machine_v2/log/README.md) de la machine concernée.

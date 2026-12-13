@@ -63,7 +63,7 @@ La machine comporte trois domaines électriques, à garder **physiquement sépar
 | Pompes doseuses P1 à P4 | MOSFET côté bas (J1) | Kamoer NKP, 12 V, environ 0,25 A ; débit de l'ordre de 30 à 60 mL/min selon le tube ([fiche](../../11_references/fiches_techniques/pompes_peristaltiques/Kamoer_NKP_fiche_technique.pdf)) |
 | Ventilateur F1 | MOSFET côté bas (J1) | 12 V |
 | Pompe submersible | Relais statique, prise 120 V | Circulation et brassage du réservoir |
-| Éclairage, voies 1 et 2 | Relais statiques, sorties C7 | Tout éclairage horticole 120 V, y compris la lampe à spectre dynamique (option) |
+| Éclairage, voies 1 et 2 | Relais statiques, sorties C7 | Tout éclairage horticole 120 V |
 
 ## Câblage et conventions
 

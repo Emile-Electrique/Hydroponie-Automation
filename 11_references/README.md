@@ -2,7 +2,17 @@
 
 ## Fiches techniques
 
-Ces fiches concernent les composants de la **V1**. Ajouter ici celles des nouveaux instruments de la V2 (PO-18).
+Ces documents restent la propriété des fabricants : la licence MIT du projet ne les couvre pas.
+
+### Machine V2
+
+| Composant | Document | Points clés |
+|---|---|---|
+| Capteur PHEC 5-en-1 (pH, conductivité, température, TDS, salinité) | [Manuel V1.1](fiches_techniques/capteur_5_en_1/PHEC_5-en-1_manuel_V1.1.pdf), [résumé Modbus](../machine_v2/05_logiciel/capteur_phec_modbus.md) | RS485 Modbus RTU, 9–24 V, pH ±0,02, CE ±1 % de la pleine échelle, rail DIN |
+| Module RS485 Hutomwua | *À ajouter* | Puce et tension à vérifier (PO-25) |
+| Pompes INTLLAB | *À ajouter* | 12 V c.c. ; débit et courant à vérifier (PO-26) |
+
+### Machine V1
 
 | Composant | Document | Points clés |
 |---|---|---|

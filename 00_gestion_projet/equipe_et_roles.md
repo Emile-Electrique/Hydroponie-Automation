@@ -24,7 +24,7 @@ Un « responsable » n'est pas le seul à travailler sur un domaine : c'est la p
 | Nomenclature et achats | `machine_v2/06_nomenclature`, `08_production` | |
 | Essais et qualité | `machine_v2/07_essais` | |
 | Finances | `09_finances` | |
-| Communication (journal, vlogs) | `10_journal` | |
+| Communication (notes, vlogs) | `machine_v2/log`, `10_journal` | |
 
 ## Entente entre collaborateurs
 
@@ -32,22 +32,23 @@ Principes établis le 2026-12-13 par Emile-Electrique, créateur du projet ([DEC
 
 | Sujet | Principe |
 |---|---|
-| **Propriété intellectuelle** | Les schémas et les documents appartiennent à **leur créateur**. |
-| **Contributions financières** | Elles sont documentées dans les [apports des membres](../09_finances/apports_membres.csv) et **remboursées lorsque le système sera profitable**. |
-| **Heures de travail** | Elles **ne comptent pas comme un apport** tant que le système n'est pas profitable. |
-| **Partage des revenus** | Si le système devient profitable, les revenus sont répartis entre les contributeurs **selon leur contribution**. |
+| **Propriété intellectuelle** | Les schémas et les documents appartiennent à **leur créateur**, qui les publie ici sous [licence MIT](../LICENSE). |
+| **Contributions financières** | Elles sont documentées dans les [apports des membres](../09_finances/apports_membres.csv) et **toutes remboursées avant tout partage des revenus**. |
+| **Seuil « profitable »** | Le système est profitable lorsque **toutes les dépenses des individus sont remboursées** et qu'il y a **des commandes pour de nouvelles machines**. |
+| **Heures de travail** | Elles ne comptent pas comme un apport tant que le système n'est pas profitable. Les heures déjà passées **ne seront pas comptées** par la suite. |
+| **Part de contribution** | Elle se mesure **surtout en argent**. Un contributeur important peut aussi recevoir des parts de la compagnie, si sa contribution fait suffisamment avancer le projet. |
+| **Partage des revenus** | Une fois le système profitable, les revenus sont répartis entre les contributeurs **selon leur part**. |
 | **Décisions** | À la majorité, pondérée par la part de contribution. En cas d'égalité, **Emile-Electrique tranche**. |
 | **Départ d'un membre** | Le sort de sa part sera déterminé lors d'une éventuelle incorporation. |
 | **Ouverture** | Le projet est **open source** et le dépôt est public pour l'instant ([DEC-010](registre_decisions.md)). |
 | **Structure visée** | Une **entreprise incorporée**, lorsque les ventes justifieront l'autonomie du projet. Le dépôt pourrait alors devenir privé. |
 
-### À préciser ensemble (PO-22)
+### Dans quel ordre va l'argent des ventes ?
 
-Quatre points restent ambigus. Il vaut mieux les trancher avant les premières dépenses communes :
+1. Les premières ventes **remboursent toutes les contributions financières** des individus.
+2. Quand tout est remboursé et qu'il y a de nouvelles commandes, le système est **profitable**.
+3. Les revenus suivants sont **partagés** selon la part de chacun.
 
-1. **Les heures passées.** Une fois le système profitable, compte-t-on seulement les nouvelles heures, ou aussi celles d'avant ?
-2. **La part de contribution.** Tant que les heures ne comptent pas, se mesure-t-elle uniquement en argent ? Elle détermine à la fois les votes et le partage des revenus.
-3. **Le mot « profitable ».** À partir de quel seuil ? Par exemple, quand les ventes couvrent les coûts de production.
-4. **L'ordre des paiements.** Rembourse-t-on toutes les contributions financières avant de partager les revenus ?
+À régler lors de l'incorporation : qui attribue des parts à un contributeur important, et selon quels critères.
 
 > Ce texte note des principes entre amis, il n'a pas été rédigé par un juriste. Faire valider une entente en bonne et due forme avant la première vente ou l'incorporation.

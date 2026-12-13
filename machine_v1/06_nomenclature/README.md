@@ -23,7 +23,7 @@ Machine (nomenclature_machine.csv)
 ├── QUI-xxx   Quincaillerie
 ├── HYD-xxx   Hydraulique
 ├── CON-xxx   Consommables (mise en service et étalonnage)
-└── OPT-xxx   Options (ex. lampe à spectre dynamique)
+└── OPT-xxx   Options
 ```
 
 ### Identifiants

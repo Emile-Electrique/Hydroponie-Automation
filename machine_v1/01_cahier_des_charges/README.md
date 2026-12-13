@@ -58,7 +58,7 @@ Méthodes de vérification : **E** = essai, **I** = inspection, **A** = analyse,
 | EF-12 | Enregistrer et horodater mesures (brutes et converties), commandes, doses, changements d'étalonnage et alarmes | Export CSV | E | ESS-11 |
 | EF-13 | Offrir une interface web : mesures en direct, commandes, horaires, graphiques historiques, diagnostic | | D | ESS-10 |
 | EF-14 | Stocker les coefficients d'étalonnage de chaque capteur et de chaque pompe, avec leur date | | I | ESS-05 |
-| EF-15 | Fonctionner avec n'importe quel éclairage horticole branché sur ses sorties ; la lampe à spectre dynamique reste optionnelle | | D | ESS-04 |
+| EF-15 | Fonctionner avec n'importe quel éclairage horticole branché sur ses sorties | | D | ESS-04 |
 
 ## 5. Exigences de sécurité
 
@@ -99,7 +99,6 @@ Méthodes de vérification : **E** = essai, **I** = inspection, **A** = analyse,
 
 ## 8. Hors du périmètre
 
-- La conception de la lampe horticole à spectre dynamique (projet distinct).
 - Le protocole agronomique (choix des cultures, recettes de nutriments) : la machine l'exécute, mais ne le définit pas.
 - Le support de culture (étagères, plateaux) : la machine s'adapte à l'installation existante.
 
