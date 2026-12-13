@@ -18,15 +18,12 @@
 
 | Élément | Choix | Remarques |
 |---|---|---|
-| Capteur de pH (transmetteur 4–20 mA) | ☐ Inclus | De série |
-| Capteur de conductivité | ☐ Inclus | De série |
-| Capteur d'oxygène dissous | ☐ Inclus ☐ Non | |
-| Sonde de température | ☐ Inclus | De série |
+| Capteur PHEC : pH, conductivité, température | ☐ Inclus | De série |
+| Électrode de conductivité | ☐ K = 1 (jusqu'à 2 mS/cm) ☐ K = 10 (jusqu'à 20 mS/cm) | Selon la culture |
 | Pompe submersible de circulation | ☐ Fournie ☐ Client | Débit requis : ___ L/h |
-| Affectation des pompes doseuses | P1 : ___ P2 : ___ P3 : ___ P4 : ___ | [Affectation conseillée en V1](../machine_v1/02_architecture/interfaces.md#affectation-conseillée-des-pompes-doseuses) |
+| Rôle des pompes doseuses | P1 : ___ P2 : ___ P3 : ___ P4 : ___ | Nutriment A, nutriment B, pH+ ou pH− |
 | Éclairage branché sur les sorties | Voie 1 : ___ W · Voie 2 : ___ W | Vérifier la limite des sorties |
-| Ordinateur de supervision | ☐ Fourni ☐ Client | Configuration requise à préciser |
-| Consommables de mise en service | ☐ Inclus | Tampons pH, étalon de CE |
+| Consommables de mise en service | ☐ Inclus | Tampons pH, étalon de conductivité |
 | Installation sur place | ☐ Oui ☐ Non | |
 
 ## Installation chez le client

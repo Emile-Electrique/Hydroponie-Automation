@@ -31,11 +31,12 @@ venv/
 
 # --- Secrets et configuration locale (ne jamais versionner) ---
 secrets.h
+flash_backups/
 config.toml
 .env
 *.key
 
-# --- Vidéos (à publier sur YouTube, voir 10_journal/vlog) ---
+# --- Vidéos (à publier sur YouTube, voir 10_log) ---
 *.mp4
 *.mov
 *.avi

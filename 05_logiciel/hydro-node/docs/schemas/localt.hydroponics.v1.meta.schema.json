@@ -1,0 +1,570 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:localt:schema:localt.hydroponics.v1:meta",
+  "title": "LocalT hydroponics node metadata",
+  "type": "object",
+  "description": "Retained /meta message (QoS 1), republished on every connection. Current state, not history.",
+  "required": [
+    "schema_version",
+    "kind",
+    "node_id",
+    "boot_id",
+    "hostname",
+    "ip",
+    "firmware_version",
+    "build_id",
+    "simulated",
+    "payload_schema",
+    "delivery_mode",
+    "config_format_version",
+    "ledger_format_version",
+    "config_revision",
+    "hardware_profile",
+    "partition_layout",
+    "sensor",
+    "sensor_instance",
+    "control_mode",
+    "uptime_s",
+    "boot",
+    "sensor_instances",
+    "actuator_instances",
+    "delivery",
+    "capabilities",
+    "topics"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "meta"
+    },
+    "node_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "boot_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "hostname": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      ]
+    },
+    "ip": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      ]
+    },
+    "machine_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "location": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      ]
+    },
+    "firmware_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "build_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "simulated": {
+      "type": "boolean"
+    },
+    "payload_schema": {
+      "const": "localt.hydroponics.v1"
+    },
+    "delivery_mode": {
+      "const": "live_only"
+    },
+    "config_format_version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "ledger_format_version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "config_revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "hardware_profile": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      ]
+    },
+    "partition_layout": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      ]
+    },
+    "sensor": {
+      "const": "hydroponics-system"
+    },
+    "sensor_instance": {
+      "const": "reservoir-0"
+    },
+    "control_mode": {
+      "$ref": "#/$defs/enum_control_mode"
+    },
+    "uptime_s": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "boot": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/meta_boot"
+        }
+      ]
+    },
+    "sensor_instances": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/meta_sensor"
+      }
+    },
+    "actuator_instances": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/meta_actuator"
+      }
+    },
+    "delivery": {
+      "$ref": "#/$defs/meta_delivery"
+    },
+    "capabilities": {
+      "$ref": "#/$defs/meta_capabilities"
+    },
+    "topics": {
+      "$ref": "#/$defs/meta_topics"
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "enum_actuator_instance": {
+      "enum": [
+        "pump-1",
+        "pump-2",
+        "pump-3",
+        "pump-4",
+        "circulation-0",
+        "light-1",
+        "light-2",
+        "spare-mosfet-0"
+      ]
+    },
+    "enum_bottle_id": {
+      "enum": [
+        "bottle-1",
+        "bottle-2",
+        "bottle-3",
+        "bottle-4"
+      ]
+    },
+    "enum_control_mode": {
+      "enum": [
+        "monitor",
+        "ph_ec_auto",
+        "ph_only_auto",
+        "ph_only_scheduled_nutrients",
+        "manual",
+        "loops"
+      ]
+    },
+    "enum_electrode_profile": {
+      "enum": [
+        "unconfirmed",
+        "k0_1",
+        "k1",
+        "k10"
+      ]
+    },
+    "enum_pump_role": {
+      "enum": [
+        "unassigned",
+        "nutrient_a",
+        "nutrient_b",
+        "ph_up",
+        "ph_down"
+      ]
+    },
+    "enum_sensor_instance": {
+      "enum": [
+        "phec-0/ph",
+        "phec-0/ec",
+        "phec-0/temperature",
+        "phec-0/tds",
+        "phec-0/salinity"
+      ]
+    },
+    "meta_boot": {
+      "type": "object",
+      "description": "Facts of the boot this /meta describes (the live-only profile has no boot record).",
+      "required": [
+        "boot_sequence",
+        "reset_reason",
+        "control_storage_available",
+        "uncertain_actions_at_boot",
+        "bottles_uncertain_at_boot",
+        "configuration_loaded_from_storage",
+        "outputs_at_boot"
+      ],
+      "properties": {
+        "boot_sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "reset_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          ]
+        },
+        "control_storage_available": {
+          "type": "boolean"
+        },
+        "uncertain_actions_at_boot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "bottles_uncertain_at_boot": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/enum_bottle_id"
+          },
+          "uniqueItems": true
+        },
+        "configuration_loaded_from_storage": {
+          "type": "boolean"
+        },
+        "outputs_at_boot": {
+          "const": "all_off_schedules_evaluated_when_time_is_reliable"
+        }
+      },
+      "additionalProperties": false
+    },
+    "meta_sensor": {
+      "type": "object",
+      "description": "One channel of the PHEC instrument advertised in /meta.",
+      "required": [
+        "instance",
+        "measurement",
+        "unit",
+        "interface",
+        "instrument_label"
+      ],
+      "properties": {
+        "instance": {
+          "$ref": "#/$defs/enum_sensor_instance"
+        },
+        "measurement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "interface": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "electrode_profile": {
+          "$ref": "#/$defs/enum_electrode_profile"
+        },
+        "compensation": {
+          "const": "sensor_reported_not_documented"
+        },
+        "instrument_label": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "meta_actuator": {
+      "type": "object",
+      "description": "One output advertised in /meta.",
+      "required": [
+        "instance",
+        "type",
+        "connected",
+        "feedback"
+      ],
+      "properties": {
+        "instance": {
+          "$ref": "#/$defs/enum_actuator_instance"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "role": {
+          "$ref": "#/$defs/enum_pump_role"
+        },
+        "gpio": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "feedback": {
+          "type": "null"
+        }
+      },
+      "additionalProperties": false
+    },
+    "meta_delivery": {
+      "type": "object",
+      "description": "The live-only delivery contract of this node.",
+      "required": [
+        "mode",
+        "records_qos",
+        "records_retained",
+        "application_ack",
+        "node_backlog",
+        "reconnect_replay",
+        "sample_period_ms",
+        "samples",
+        "events",
+        "collector_status_topic",
+        "collector_status_stale_ms"
+      ],
+      "properties": {
+        "mode": {
+          "const": "live_only"
+        },
+        "records_qos": {
+          "const": 0
+        },
+        "records_retained": {
+          "const": false
+        },
+        "application_ack": {
+          "const": false
+        },
+        "node_backlog": {
+          "const": "none"
+        },
+        "reconnect_replay": {
+          "const": false
+        },
+        "sample_period_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "samples": {
+          "const": "fresh_acquisition_published_when_connected_else_discarded"
+        },
+        "events": {
+          "const": "published_only_while_connected"
+        },
+        "collector_status_topic": {
+          "const": "localt/v1/collector/status"
+        },
+        "collector_status_stale_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "additionalProperties": false
+    },
+    "meta_capabilities": {
+      "type": "object",
+      "description": "Capabilities advertised in /meta.",
+      "required": [
+        "local_autonomous_control",
+        "independent_ec_ph_loops",
+        "ec_recipe_phases",
+        "operator_finite_doses",
+        "bottle_inventory",
+        "browser_session_graphs",
+        "node_history",
+        "remote_commands",
+        "ota",
+        "local_web_interface",
+        "max_record_bytes"
+      ],
+      "properties": {
+        "local_autonomous_control": {
+          "type": "boolean"
+        },
+        "independent_ec_ph_loops": {
+          "type": "boolean"
+        },
+        "ec_recipe_phases": {
+          "type": "boolean"
+        },
+        "operator_finite_doses": {
+          "type": "boolean"
+        },
+        "bottle_inventory": {
+          "type": "boolean"
+        },
+        "browser_session_graphs": {
+          "type": "boolean"
+        },
+        "node_history": {
+          "const": false
+        },
+        "remote_commands": {
+          "const": false
+        },
+        "ota": {
+          "type": "boolean"
+        },
+        "local_web_interface": {
+          "type": "boolean"
+        },
+        "max_record_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "additionalProperties": false
+    },
+    "meta_topics": {
+      "type": "object",
+      "description": "Full topic names used by this node.",
+      "required": [
+        "records",
+        "availability",
+        "meta",
+        "health",
+        "collector_status"
+      ],
+      "properties": {
+        "records": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          ]
+        },
+        "availability": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          ]
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          ]
+        },
+        "health": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          ]
+        },
+        "collector_status": {
+          "const": "localt/v1/collector/status"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

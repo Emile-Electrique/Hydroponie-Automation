@@ -3,10 +3,10 @@
 > Copier cette liste dans `dossiers_machines/SH-AAAA-nnn/05_expedition.md`.
 
 ## Avant d'emballer
-- [ ] Fiche d'essai final conforme et signée.
+- [ ] Fiche de test final conforme et signée.
 - [ ] Électrode de pH dans son capuchon, avec de la solution de conservation (elle ne doit **jamais** sécher).
 - [ ] Tubes des pompes doseuses vidés et rincés.
-- [ ] Identifiants Wi-Fi de l'atelier effacés de la configuration.
+- [ ] Réseau Wi-Fi de l'atelier oublié (*Connectivité → Réinitialiser le Wi-Fi*).
 - [ ] Étiquette signalétique collée sur la machine : numéro de série, tension et courant nominaux, nom de l'équipe.
 
 ## Contenu du colis
@@ -16,16 +16,14 @@
 | ☐ | Machine (boîtier avec électronique et pompes doseuses) | 1 |
 | ☐ | Cordon d'alimentation | 1 |
 | ☐ | Électrode de pH avec câble BNC | 1 |
-| ☐ | Capteur de conductivité et sonde | 1 |
-| ☐ | Sonde de température | 1 |
-| ☐ | Capteur et sonde d'OD (si commandés) | 1 |
+| ☐ | Électrode de conductivité (contient la sonde de température) | 1 |
 | ☐ | Tubes d'aspiration et de refoulement, clapets anti-retour | 1 lot |
 | ☐ | Pompe submersible (si commandée) | 1 |
-| ☐ | Solutions tampons pH et solution étalon de CE | 1 lot |
+| ☐ | Solutions tampons pH et solution étalon de conductivité | 1 lot |
 | ☐ | Fusible de rechange | 1 |
 | ☐ | Guide de démarrage rapide imprimé et consignes de sécurité | 1 |
 | ☐ | Lien ou clé USB vers le manuel complet | 1 |
-| ☐ | Copie de la fiche d'essai final | 1 |
+| ☐ | Copie de la fiche de test final | 1 |
 
 ## Emballage
 - Carton double cannelure, calage sur toutes les faces (la machine ne doit pas bouger quand on secoue la boîte).
@@ -47,4 +45,4 @@
 - [ ] Frais d'expédition enregistrés dans le [registre des dépenses](../09_finances/registre_depenses.csv).
 - [ ] Mise en service confirmée avec le client.
 - [ ] Début de la garantie noté dans le dossier de la machine.
-- [ ] Entrée de journal (sans données personnelles du client).
+- [ ] Entrée de log (sans données personnelles du client).

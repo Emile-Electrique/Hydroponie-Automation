@@ -1,0 +1,517 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:localt:schema:localt.hydroponics.v1:health",
+  "title": "LocalT hydroponics node health",
+  "type": "object",
+  "description": "/health message (QoS 0, not retained, every heartbeat or on a state change, at most every 5 s): current diagnostics, never archival data.",
+  "required": [
+    "schema_version",
+    "kind",
+    "node_id",
+    "boot_id",
+    "payload_schema",
+    "delivery_mode",
+    "simulated",
+    "uptime_s",
+    "heap_free",
+    "heap_min",
+    "heap_largest_block",
+    "rssi_dbm",
+    "state",
+    "transport",
+    "control",
+    "latest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "health"
+    },
+    "node_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "boot_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "payload_schema": {
+      "const": "localt.hydroponics.v1"
+    },
+    "delivery_mode": {
+      "const": "live_only"
+    },
+    "simulated": {
+      "type": "boolean"
+    },
+    "uptime_s": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "heap_free": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "heap_min": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "heap_largest_block": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "rssi_dbm": {
+      "type": "integer",
+      "minimum": -9223372036854775808,
+      "maximum": 9223372036854775807
+    },
+    "state": {
+      "$ref": "#/$defs/health_state"
+    },
+    "transport": {
+      "$ref": "#/$defs/health_transport"
+    },
+    "control": {
+      "$ref": "#/$defs/health_control"
+    },
+    "latest": {
+      "$ref": "#/$defs/health_latest"
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "enum_action_state": {
+      "enum": [
+        "ready",
+        "dosing",
+        "inter_stage_mix",
+        "final_mix",
+        "wait_stable",
+        "cooldown"
+      ]
+    },
+    "enum_alarm": {
+      "enum": [
+        "ph_warning_low",
+        "ph_warning_high",
+        "ph_hard_low",
+        "ph_hard_high",
+        "ec_warning_low",
+        "ec_warning_high",
+        "ec_hard_low",
+        "ec_hard_high",
+        "ph_sensor_fault",
+        "ec_sensor_fault",
+        "dose_ledger_fault",
+        "circulation_loss",
+        "settle_timeout",
+        "wrong_direction_response",
+        "correction_ineffective",
+        "volume_confirmation_due",
+        "bottle_estimated_low",
+        "uncertain_action_unreconciled",
+        "reversal_review",
+        "startup_review",
+        "bottle_inventory_uncertain"
+      ]
+    },
+    "enum_broker_state": {
+      "enum": [
+        "logging_disabled",
+        "unconfigured",
+        "waiting_for_network",
+        "disconnected",
+        "connecting",
+        "connected",
+        "quiesced_for_maintenance"
+      ]
+    },
+    "enum_channel_quality": {
+      "enum": [
+        "ok",
+        "not_acquired",
+        "disabled_in_configuration",
+        "uncalibrated",
+        "adc_clipped_high",
+        "adc_clipped_low",
+        "loop_current_low",
+        "loop_current_high",
+        "outside_measurable_range",
+        "implausible",
+        "acquisition_failed",
+        "stale",
+        "electrode_profile_unconfirmed",
+        "at_full_scale",
+        "outside_operating_range",
+        "maintenance_reading"
+      ]
+    },
+    "enum_collector_readiness": {
+      "enum": [
+        "logging_disabled",
+        "ready",
+        "not_ready",
+        "no_recent_heartbeat",
+        "unknown"
+      ]
+    },
+    "enum_control_mode": {
+      "enum": [
+        "monitor",
+        "ph_ec_auto",
+        "ph_only_auto",
+        "ph_only_scheduled_nutrients",
+        "manual",
+        "loops"
+      ]
+    },
+    "enum_hold_reason": {
+      "enum": [
+        "dose_ledger_failure",
+        "ph_hard_lockout",
+        "ec_hard_lockout",
+        "sensor_fault",
+        "circulation_loss",
+        "settle_timeout",
+        "wrong_direction_response",
+        "correction_ineffective",
+        "reversal_review",
+        "startup_result_review",
+        "baseline_review",
+        "action_interrupted",
+        "operator_stop",
+        "dose_refused",
+        "bottle_estimated_empty",
+        "ota_interrupted_action",
+        "ec_high_solution_review",
+        "boot_recovery",
+        "schedule_review",
+        "manual_intervention_review"
+      ]
+    },
+    "enum_inhibition": {
+      "enum": [
+        "not_commissioned",
+        "no_active_batch",
+        "monitor_mode",
+        "paused",
+        "fault_hold",
+        "recovery_hold",
+        "ota_maintenance",
+        "dose_ledger_unavailable",
+        "ph_input_unavailable",
+        "ec_input_unavailable",
+        "circulation_not_commanded",
+        "volume_confirmation_expired",
+        "mixing",
+        "waiting_for_stability",
+        "correction_interval",
+        "deviation_not_persistent",
+        "dose_budget",
+        "hard_lockout",
+        "ec_high_review",
+        "below_minimum_reliable_pulse",
+        "configuration_incomplete",
+        "action_in_progress",
+        "manual_operation",
+        "calendar_time_invalid",
+        "decision_interval",
+        "bottle_estimated_empty",
+        "within_working_band",
+        "input_window_filling",
+        "manual_mode",
+        "bottle_inventory_unknown",
+        "phase_timing_unknown",
+        "reservoir_volume_unknown"
+      ]
+    },
+    "enum_ota_state": {
+      "enum": [
+        "ready",
+        "quiescing",
+        "writing",
+        "failed_ready",
+        "needs_credential"
+      ]
+    },
+    "enum_output_owner": {
+      "enum": [
+        "manual",
+        "maintenance",
+        "automatic"
+      ]
+    },
+    "enum_phase": {
+      "enum": [
+        "uncommissioned",
+        "idle",
+        "baseline",
+        "startup_recipe",
+        "maintenance",
+        "paused",
+        "fault_hold",
+        "recovery_hold",
+        "ota_maintenance"
+      ]
+    },
+    "enum_time_quality": {
+      "enum": [
+        "synced",
+        "holdover",
+        "unsynced"
+      ]
+    },
+    "enum_wifi_state": {
+      "enum": [
+        "no_credentials",
+        "connecting",
+        "connected",
+        "disconnected",
+        "off"
+      ]
+    },
+    "health_state": {
+      "type": "object",
+      "description": "Separate service states: Wi-Fi, broker, collector readiness, clock, control storage, OTA and output ownership.",
+      "required": [
+        "wifi",
+        "broker",
+        "collector",
+        "clock",
+        "control_storage_available",
+        "ota",
+        "output_owner",
+        "schedules_suspended"
+      ],
+      "properties": {
+        "wifi": {
+          "$ref": "#/$defs/enum_wifi_state"
+        },
+        "broker": {
+          "$ref": "#/$defs/enum_broker_state"
+        },
+        "collector": {
+          "$ref": "#/$defs/enum_collector_readiness"
+        },
+        "clock": {
+          "$ref": "#/$defs/enum_time_quality"
+        },
+        "control_storage_available": {
+          "type": "boolean"
+        },
+        "ota": {
+          "$ref": "#/$defs/enum_ota_state"
+        },
+        "output_owner": {
+          "$ref": "#/$defs/enum_output_owner"
+        },
+        "schedules_suspended": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "health_transport": {
+      "type": "object",
+      "description": "Live transport counters since boot; a QoS 0 publication is not a confirmed delivery.",
+      "required": [
+        "records_published_qos0_not_confirmed",
+        "records_discarded",
+        "events_published",
+        "events_discarded",
+        "publish_failures",
+        "broker_disconnects",
+        "collector_heartbeat_age_ms"
+      ],
+      "properties": {
+        "records_published_qos0_not_confirmed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "records_discarded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "events_published": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "events_discarded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "publish_failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "broker_disconnects": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "collector_heartbeat_age_ms": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "health_control": {
+      "type": "object",
+      "description": "Controller summary.",
+      "required": [
+        "mode",
+        "phase",
+        "action_state",
+        "hold_reason",
+        "batch_id",
+        "inhibitions",
+        "alarms",
+        "uncertain_actions",
+        "ec_loop_enabled",
+        "ph_loop_enabled"
+      ],
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/enum_control_mode"
+        },
+        "phase": {
+          "$ref": "#/$defs/enum_phase"
+        },
+        "action_state": {
+          "$ref": "#/$defs/enum_action_state"
+        },
+        "hold_reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/enum_hold_reason"
+            }
+          ]
+        },
+        "batch_id": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,64}$"
+            }
+          ]
+        },
+        "inhibitions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/enum_inhibition"
+          },
+          "uniqueItems": true
+        },
+        "alarms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/enum_alarm"
+          },
+          "uniqueItems": true
+        },
+        "uncertain_actions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "ec_loop_enabled": {
+          "type": "boolean"
+        },
+        "ph_loop_enabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "health_channel": {
+      "type": "object",
+      "description": "Latest value of one channel on its control basis.",
+      "required": [
+        "value",
+        "unit",
+        "quality",
+        "valid",
+        "age_ms"
+      ],
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "quality": {
+          "$ref": "#/$defs/enum_channel_quality"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "age_ms": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "health_latest": {
+      "type": "object",
+      "description": "Latest values.",
+      "required": [
+        "ph",
+        "ec_ms_cm"
+      ],
+      "properties": {
+        "ph": {
+          "$ref": "#/$defs/health_channel"
+        },
+        "ec_ms_cm": {
+          "$ref": "#/$defs/health_channel"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

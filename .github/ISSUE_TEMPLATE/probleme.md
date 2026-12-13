@@ -10,7 +10,7 @@ Ce qui ne va pas, en une ou deux phrases.
 
 ## Où
 - Machine / numéro de série :
-- Révision de la carte / version du micrologiciel :
+- Révision de la carte / version du programme :
 - Fichier(s) du dépôt concerné(s) :
 
 ## Pour reproduire

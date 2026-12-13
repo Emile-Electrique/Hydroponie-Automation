@@ -1,0 +1,870 @@
+/* app.css — hydro-node, interface locale.
+ *
+ * PALETTE. Bleu et gris métallique sur fond sombre : surfaces gris acier avec
+ * un très léger dégradé, bordures nettes, bleu réservé aux actions primaires et
+ * aux barres de niveau. Les couleurs d'état (succès, avertissement, défaut)
+ * restent distinctes du bleu d'action pour qu'un indicateur ne se confonde
+ * jamais avec un bouton.
+ *
+ * THÈME. Le thème sombre est LE thème de cette interface : il s'applique quel
+ * que soit le réglage clair/sombre du système, parce que la page est lue devant
+ * l'installation, souvent dans la pénombre. Une déclinaison claire des mêmes
+ * jetons reste disponible pour qui la demande explicitement, en posant
+ * `data-theme="light"` sur <html> ; rien d'autre que les variables de :root ne
+ * change entre les deux.
+ *
+ * MISE EN PAGE. Les pages de conduite (tableau de bord, nutriments, éclairage)
+ * tiennent dans la hauteur disponible : la coque est une grille en colonne dont
+ * la zone de contenu est la seule à pouvoir défiler, et le graphique occupe
+ * l'espace restant. Sur écran étroit, les grilles se replient au lieu de
+ * rogner les contrôles.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Fonds : noir bleuté, puis surfaces métalliques de plus en plus claires. */
+  --bg: #0b0e13;
+  --surface: #151a22;
+  --surface-2: #1b212b;
+  --surface-3: #232b37;
+  --metal-top: #202834;
+  --metal-bottom: #171d26;
+
+  --line: #2c3644;
+  --line-soft: #222a35;
+
+  --text: #e6ecf3;
+  --text-dim: #a9b6c6;
+  --text-faint: #7d8b9c;
+
+  /* Bleu d'action et barres de niveau. */
+  --blue: #3d8bfd;
+  --blue-strong: #2f78e6;
+  --blue-dim: #1d4f9c;
+  --blue-wash: rgba(61, 139, 253, 0.14);
+
+  /* États. Verts/ambres/rouges volontairement distincts du bleu d'action. */
+  --ok: #46c38a;
+  --warn: #e0a33a;
+  --bad: #e2605a;
+  --ok-wash: rgba(70, 195, 138, 0.14);
+  --warn-wash: rgba(224, 163, 58, 0.14);
+  --bad-wash: rgba(226, 96, 90, 0.14);
+
+  /* Accents de mesure, conservés du graphique précédent. */
+  --ph: #5fd37c;
+  --ec: #6fb6f2;
+  /* Une couleur par bouteille, tenue par son RÔLE. Elle sert à la barre de
+     niveau et à l'impulsion sur le graphique, jamais seule : l'état bas ou
+     vide reste écrit. */
+  --bottle-a: #F2B84B;
+  --bottle-b: #45D1D9;
+  --bottle-ph-up: #F09AD8;
+  --bottle-ph-down: #F47E67;
+  --ec-target: #8b5cf6;   /* consigne EC : violet foncé, lisible sur le noir */
+  /* Grandeurs de surveillance du capteur PHEC, chacune sur son propre tracé. */
+  --temp: #f0b35a;
+  --tds: #c49bf2;
+  --sal: #7fd1c7;
+  --plot-bg: #000000;     /* aire de tracé */
+  --go-top: #7ddc9b;      /* « Lancer une session » */
+  --go-bottom: #4fbd78;
+  --go-line: #3f9a60;
+
+  --radius: 10px;
+  --radius-sm: 7px;
+  --gap: 12px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Déclinaison claire, sur demande explicite seulement : la préférence système
+   ne bascule PAS l'interface. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f4f6f9;
+  --surface-3: #e8ecf2;
+  --metal-top: #ffffff;
+  --metal-bottom: #eef1f6;
+  --line: #c8d0da;
+  --line-soft: #dde3ea;
+  --text: #16202c;
+  --text-dim: #4a5866;
+  --text-faint: #6d7c8c;
+  --blue: #1f6fe0;
+  --blue-strong: #175bbd;
+  --blue-dim: #9ec0f2;
+  --blue-wash: rgba(31, 111, 224, 0.12);
+  --ok: #1c8a58;
+  --warn: #9a6a12;
+  --bad: #b8332d;
+  --ph: #1b7a33;
+  --ec: #12558c;
+  --bottle-a: #b07a12;
+  --bottle-b: #12777d;
+  --bottle-ph-up: #a8408a;
+  --bottle-ph-down: #b1402c;
+  --ec-target: #5b21b6;
+  --plot-bg: #000000;
+  --go-top: #4fbd78;
+  --go-bottom: #2f9a58;
+  --go-line: #277c47;
+  --shadow: 0 1px 2px rgba(20, 30, 45, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+/* Un élément masqué le reste, même quand une classe lui donne un display. */
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Colonne : le bandeau, les onglets et la ligne d'alerte prennent leur
+   hauteur, le contenu prend le reste. En colonne plutôt qu'en grille, pour que
+   masquer la ligne d'alerte ne décale pas le contenu d'une rangée. */
+.shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.shell > header, .shell > nav, .shell > .alert-bar { flex: none; }
+
+/* ====================== bandeau ====================== */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: 8px 14px;
+  background: linear-gradient(180deg, var(--metal-top), var(--metal-bottom));
+  border-bottom: 1px solid var(--line);
+}
+
+.ident { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ident strong { font-size: 15px; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* L'identifiant court de la machine : discret, à chasse fixe, cliquable
+   (il ouvre Système › Identité, où figure l'identifiant complet). */
+.id-badge { font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.04em;
+  color: var(--text-faint); background: transparent; border: 1px solid var(--line); border-radius: 999px;
+  padding: 2px 7px; cursor: pointer; flex: none; }
+@media (hover: hover) { .id-badge:hover { color: var(--text-dim); border-color: var(--text-faint); } }
+/* Dans chaque fenêtre, la machine visée, sans agrandir la fenêtre. */
+.cfg-machine { font-size: 12px; color: var(--text-faint); max-width: 240px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; flex: 0 1 auto; }
+.cfg-machine:empty { display: none; }
+@media (max-width: 640px) { .cfg-machine { max-width: 120px; } }
+.top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+/* L’état de la session dans le bandeau : compact, sur une ligne tant que la
+   place le permet, sur deux quand elle manque. Aucun panneau, aucun libellé
+   verbeux — seulement ce qui se lit d’un coup d’œil devant l’installation. */
+.session-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 12.5px; color: var(--text-dim); min-width: 0;
+}
+.session-bar .sep { white-space: nowrap; }
+.session-bar .sep:empty { display: none; }
+.session-bar #hdr-elapsed { font-variant-numeric: tabular-nums; }
+/* Deux témoins de SÉLECTION de boucle. Pas de mesure, pas d'unité, pas de
+   clic : la couleur dit quelles boucles la session régule. */
+.hdr-loop {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+}
+.hdr-loop.ph { color: var(--ph); border-color: color-mix(in srgb, var(--ph) 45%, var(--line)); }
+.hdr-loop.ec { color: var(--ec); border-color: color-mix(in srgb, var(--ec) 45%, var(--line)); }
+.hdr-loop.off { color: var(--text-faint); opacity: 0.65; }
+
+/* Le vert clair de « Lancer une session » : une action franche, distincte du
+   bleu réservé aux actions ordinaires. */
+button.go {
+  background: linear-gradient(180deg, var(--go-top), var(--go-bottom));
+  border-color: var(--go-line); color: #06210f; font-weight: 600;
+}
+button.go:hover:not(:disabled) { filter: brightness(1.08); }
+button.go:disabled { filter: saturate(0.3) brightness(0.8); }
+
+/* La seule explication affichée, et seulement quand elle empêche vraiment la
+   session de partir. */
+.why-bar {
+  padding: 5px 14px; font-size: 12px; color: var(--warn);
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.why-bar[hidden] { display: none; }
+
+@media (max-width: 1100px) {
+  .topbar { flex-wrap: wrap; }
+  .session-bar { order: 3; width: 100%; }
+  .top-actions { margin-left: auto; }
+}
+/* Sur un écran étroit le bandeau se resserre plutôt que de s'allonger : le
+   libellé du lien laisse sa place à sa pastille, qui dit la même chose. */
+@media (max-width: 560px) {
+  .topbar { padding: 6px 12px; gap: 8px; }
+  .session-bar { gap: 7px; font-size: 12px; }
+  .hdr-loop { padding: 1px 7px; }
+  .link-state #link-text { display: none; }
+  .topbar button { padding: 5px 9px; }
+}
+
+.link-state {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--text-dim); font-size: 12px; white-space: nowrap;
+}
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-faint); flex: none; }
+.dot.ok { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--bad); }
+
+/* ====================== onglets ====================== */
+.tabs {
+  display: flex; gap: 2px; padding: 0 10px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  overflow-x: auto; scrollbar-width: thin;
+}
+.tabs button {
+  appearance: none; border: 0; background: transparent; color: var(--text-dim);
+  padding: 9px 14px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+/* Survol : un fond léger, le texte reste estompé, seulement sur un vrai
+   pointeur (un toucher ne laisse pas d'onglet « survolé » allumé). Focus
+   clavier : un contour en pointillé. Actif : SEUL en texte clair, gras et
+   souligné de bleu — un onglet survolé ne lui ressemble jamais. */
+@media (hover: hover) { .tabs button:hover:not(.active) { background: var(--surface-2); } }
+.tabs button.active { color: var(--text); border-bottom-color: var(--blue); font-weight: 600; }
+.tabs button:focus { outline: none; }
+.tabs button:focus-visible { outline: 2px dashed var(--blue-dim); outline-offset: -4px; }
+/* Les badges de raccourci ne sont révélés qu'à la demande (touche ?). */
+.tabs kbd { display: none; margin-left: 6px; }
+body.show-shortcuts .tabs kbd {
+  display: inline-block; font: 11px/1 ui-monospace, monospace; color: var(--text-faint);
+  border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px;
+}
+
+/* ====================== bandeau d'alerte ====================== */
+.alert-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; font-size: 12.5px; color: var(--text-dim);
+  background: var(--surface-2); border-bottom: 1px solid var(--line-soft);
+}
+.alert-bar[hidden] { display: none; }
+.alert-bar.bad { color: var(--bad); background: var(--bad-wash); }
+.alert-bar.warn { color: var(--warn); background: var(--warn-wash); }
+
+/* ====================== contenu ====================== */
+main {
+  flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--gap) 14px 16px;
+}
+main.fixed { overflow: hidden; }
+
+.tab { display: none; height: 100%; min-height: 0; }
+.tab.active { display: block; }
+.tab.grid-page { display: none; }
+.tab.grid-page.active { display: grid; }
+
+/* ====================== éléments communs ====================== */
+.card {
+  background: linear-gradient(180deg, var(--metal-top), var(--metal-bottom));
+  border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 12px;
+  min-width: 0;
+}
+.card h2 {
+  margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-faint);
+}
+.card h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-dim); }
+
+.muted { color: var(--text-dim); }
+.faint { color: var(--text-faint); }
+.small { font-size: 12px; }
+.mono { font-variant-numeric: tabular-nums; }
+.err { color: var(--bad); }
+.ok-text { color: var(--ok); }
+
+button {
+  appearance: none; font: inherit; font-size: 13px; cursor: pointer;
+  border-radius: var(--radius-sm); padding: 7px 13px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
+  color: var(--text);
+}
+button:hover:not(:disabled) { border-color: var(--blue-dim); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 1px;
+}
+button.primary {
+  background: linear-gradient(180deg, var(--blue), var(--blue-strong));
+  border-color: var(--blue-strong); color: #fff; font-weight: 600;
+}
+button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+button.danger { border-color: var(--bad); color: var(--bad); background: var(--bad-wash); }
+button.quiet { background: transparent; border-color: transparent; color: var(--text-dim); }
+button.quiet:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+button.small { padding: 4px 9px; font-size: 12px; }
+button.active-toggle {
+  border-color: var(--blue); background: var(--blue-wash); color: var(--text); font-weight: 600;
+}
+
+input[type="text"], input[type="number"], input[type="time"], input[type="date"], input[type="password"], select {
+  font: inherit; font-size: 13px; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: 6px 8px; min-width: 0; width: 100%;
+}
+input:disabled, select:disabled { opacity: 0.55; }
+label { font-size: 12px; color: var(--text-dim); display: block; margin-bottom: 3px; }
+/* La portée d'un réglage partagé, dite dans son étiquette : deux bouteilles
+   peuvent montrer la même valeur sans qu'on puisse croire à deux réglages. */
+.scope { color: var(--text-faint); font-weight: 400; }
+
+.field { min-width: 0; }
+.field .err { font-size: 11.5px; margin-top: 3px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row.tight { gap: 6px; }
+.grow { flex: 1 1 auto; min-width: 0; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--text-dim); background: var(--surface-2);
+  white-space: nowrap;
+}
+.pill.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-wash); }
+.pill.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-wash); }
+.pill.bad { color: var(--bad); border-color: var(--bad); background: var(--bad-wash); }
+.pill.blue { color: var(--blue); border-color: var(--blue-dim); background: var(--blue-wash); }
+
+/* Barre de niveau bleue, commune au tableau de bord et aux nutriments. */
+.bar { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; border: 1px solid var(--line-soft); }
+.bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--blue-strong), var(--blue)); }
+.bar.unknown > span { background: repeating-linear-gradient(135deg, var(--surface-3) 0 6px, var(--line) 6px 12px); }
+/* La carte reste grise ; seule la barre porte la couleur de la bouteille. */
+.bar.role-nutrient_a > span { background: var(--bottle-a); }
+.bar.role-nutrient_b > span { background: var(--bottle-b); }
+.bar.role-ph_up > span { background: var(--bottle-ph-up); }
+.bar.role-ph_down > span { background: var(--bottle-ph-down); }
+.bar.unknown.role-nutrient_a > span, .bar.unknown.role-nutrient_b > span,
+.bar.unknown.role-ph_up > span, .bar.unknown.role-ph_down > span {
+  background: repeating-linear-gradient(135deg, var(--surface-3) 0 6px, var(--line) 6px 12px);
+}
+/* Un filet de rappel, discret, sur le bord de la carte. */
+.bottle-mini.role-nutrient_a, .pump-card.role-nutrient_a { border-left: 3px solid var(--bottle-a); }
+.bottle-mini.role-nutrient_b, .pump-card.role-nutrient_b { border-left: 3px solid var(--bottle-b); }
+.bottle-mini.role-ph_up, .pump-card.role-ph_up { border-left: 3px solid var(--bottle-ph-up); }
+.bottle-mini.role-ph_down, .pump-card.role-ph_down { border-left: 3px solid var(--bottle-ph-down); }
+
+/* ====================== 1. Tableau de bord ====================== */
+#tab-dashboard {
+  grid-template-rows: auto auto minmax(180px, 1fr) auto;
+  gap: var(--gap);
+}
+
+/* Température, TDS, salinité et l'état du capteur : une rangée compacte. Les
+   trois mesures ne sont pas des boutons ; seule la pastille en est un. */
+.dash-extra { display: grid; grid-template-columns: repeat(3, 1fr) minmax(170px, auto); gap: var(--gap); }
+@media (max-width: 760px) { .dash-extra { grid-template-columns: repeat(3, 1fr); } .dash-extra .phec-chip { grid-column: 1 / -1; } }
+@media (max-width: 420px) { .dash-extra { grid-template-columns: 1fr 1fr; } }
+.mini-reading { display: flex; align-items: baseline; gap: 8px; padding: 7px 11px; flex-wrap: wrap; }
+.mini-reading .name { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+.mini-reading .value { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mini-reading .value .unit { font-size: 12px; font-weight: 400; color: var(--text-dim); margin-left: 3px; }
+.mini-reading .meta { font-size: 11.5px; color: var(--text-faint); margin-left: auto; }
+.mini-reading.unavailable .value { color: var(--text-faint); }
+#mini-temp .value { color: var(--temp); }
+#mini-tds .value { color: var(--tds); }
+#mini-sal .value { color: var(--sal); }
+.phec-chip { display: flex; align-items: center; gap: 7px; padding: 7px 11px; text-align: left; font-size: 12.5px; }
+.phec-chip .what { font-weight: 600; letter-spacing: 0.04em; }
+.phec-chip .state { color: var(--text-dim); }
+.phec-chip .age { margin-left: auto; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+
+.dash-head {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); align-items: stretch;
+}
+@media (max-width: 560px) { .dash-head { grid-template-columns: 1fr; } }
+
+/* Le corps et l'engrenage sont deux boutons frères, posés sur la carte. */
+.reading { position: relative; padding: 0; }
+.reading .reading-body {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  width: 100%; text-align: left; padding: 10px 40px 10px 12px;
+  background: transparent; border: 0; border-radius: inherit; color: inherit; font: inherit;
+}
+.reading .gear { position: absolute; top: 8px; right: 8px; }
+/* Session arrêtée : la carte se choisit, et le contour le montre sans
+   ajouter d'interrupteur. En marche, elle reste lisible et inerte. */
+.reading.selectable .reading-body { cursor: pointer; }
+.reading.selectable:hover { border-color: var(--text-faint); }
+.reading.chosen.ph { box-shadow: inset 3px 0 0 var(--ph); }
+.reading.chosen.ec { box-shadow: inset 3px 0 0 var(--ec); }
+.reading.off .value { color: var(--text-faint); }
+.reading.off .name { opacity: 0.75; }
+/* Un message bref, à côté de l'action tentée, jamais un bandeau permanent. */
+.card-msg {
+  position: absolute; left: 12px; right: 12px; bottom: 6px;
+  font-size: 11.5px; color: var(--warn);
+  background: var(--surface); padding: 2px 0;
+}
+.reading .name { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.reading .value { font-size: 26px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.reading .value .unit { font-size: 13px; font-weight: 400; color: var(--text-dim); margin-left: 4px; }
+.reading .target { font-size: 12.5px; color: var(--text-dim); }
+.reading.ph .value { color: var(--ph); }
+.reading.ec .value { color: var(--ec); }
+.reading.unavailable .value { color: var(--text-faint); }
+
+.chart-card { display: flex; flex-direction: column; min-height: 0; padding: 8px 10px 10px; }
+.chart-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+/* min-height: 0 et overflow: hidden pour que le canevas ne pousse jamais la
+   carte au-delà de la place qui lui est donnée. */
+.chart-host { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
+.chart-card { min-height: 190px; }
+/* Sur un téléphone le graphique a sa propre hauteur : la place « restante »
+   d'un écran étroit, outils repliés sur deux lignes, ne lui laissait qu'une
+   centaine de pixels et collait la courbe aux bords. */
+@media (max-width: 760px) {
+  .chart-host { flex: none; height: 240px; }
+  /* La page de conduite tient dans la fenêtre d'un ordinateur ; sur un
+     téléphone elle défile, chaque rangée à sa hauteur naturelle. */
+  main.fixed { overflow: auto; }
+  #tab-dashboard { height: auto; grid-template-rows: none; }
+}
+.chart-tip {
+  position: absolute; pointer-events: none; z-index: 5;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 5px 8px; font-size: 12px; box-shadow: var(--shadow); white-space: nowrap;
+}
+
+.bottle-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+@media (max-width: 760px) { .bottle-strip { grid-template-columns: repeat(2, 1fr); } }
+.bottle-mini { padding: 9px 11px; display: flex; flex-direction: column; gap: 5px; }
+.bottle-mini .head { display: flex; align-items: center; gap: 6px; }
+.bottle-mini .head .label { flex: 1 1 auto; }
+.bottle-mini .label { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bottle-mini .amount { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* ====================== 2. Nutriments ====================== */
+/* Une ligne de mise en service, les quatre flacons (4 colonnes, 2, puis 1),
+   et l'accès à la boucle de contrôle. Les formulaires sont dans les fenêtres. */
+#tab-nutrients.active { display: flex; flex-direction: column; gap: var(--gap); }
+.nutrient-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); align-items: stretch;
+}
+@media (max-width: 1180px) { .nutrient-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .nutrient-grid { grid-template-columns: 1fr; } }
+
+.readiness { display: flex; align-items: center; gap: 10px; padding: 8px 12px; flex-wrap: wrap; }
+.readiness .ready-title { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+.readiness .ready-first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.ready-list { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ready-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; min-height: 40px; border-bottom: 1px solid var(--line-soft); }
+.ready-list li .dot { flex: none; }
+
+.loop-entry { display: flex; align-items: center; gap: 14px; padding: 8px 12px; flex-wrap: wrap; }
+.loop-summary { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--text-dim); min-width: 0; }
+.cog-btn { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.cog-btn .cog { font-size: 16px; line-height: 1; color: var(--text-dim); }
+.cog-btn.small .cog { font-size: 14px; }
+
+.pump-card { display: flex; flex-direction: column; gap: 8px; position: relative; }
+.pump-card .head { display: flex; align-items: center; gap: 8px; }
+.pump-card .head .label { font-size: 15px; font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pump-card .sub { margin-top: -6px; }
+.pump-card .level-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pump-card .level { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pump-card .level .cap { font-size: 13px; color: var(--text-dim); font-weight: 400; }
+.pump-card .level .pct { font-size: 13px; color: var(--text-dim); margin-left: 8px; font-weight: 400; }
+.pump-card .state-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; }
+.pump-card .flow-line { display: flex; align-items: center; gap: 8px; justify-content: space-between; border-top: 1px solid var(--line-soft); padding-top: 8px; }
+.pump-card .dose-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.pump-card .dose-row button { min-height: 34px; }
+.pump-card .hint { min-height: 16px; }
+.pump-card .foot { margin-top: auto; }
+.pump-card .status { font-size: 12px; }
+.role-chip { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-dim); white-space: nowrap; }
+.role-chip.role-nutrient_a { border-color: var(--bottle-a); color: var(--bottle-a); }
+.role-chip.role-nutrient_b { border-color: var(--bottle-b); color: var(--bottle-b); }
+.role-chip.role-ph_up { border-color: var(--bottle-ph-up); color: var(--bottle-ph-up); }
+.role-chip.role-ph_down { border-color: var(--bottle-ph-down); color: var(--bottle-ph-down); }
+.warn-text { color: var(--warn); }
+.radio-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); margin: 4px 0; cursor: pointer; }
+.radio-line input { width: 18px; height: 18px; flex: none; }
+.indent { padding-left: 26px; }
+
+.preview { margin-top: -4px; color: var(--text-dim); line-height: 1.4; }
+.gear { border: 0; background: transparent; color: var(--text-faint); padding: 3px 5px; line-height: 1; font-size: 15px; }
+.gear:hover { color: var(--text); background: var(--surface-3); }
+
+/* ====================== 3. Éclairage ====================== */
+/* Lumière 1 au-dessus de Lumière 2, dans une colonne centrée et bornée :
+   plus grandes et plus lisibles, sans s'étirer sur tout l'écran. */
+.light-stack {
+  display: grid; grid-template-columns: 1fr; gap: var(--gap);
+  max-width: 620px; margin: 0 auto; align-content: start;
+}
+.light-stack .light-card { padding: 14px 16px; }
+.light-stack .light-card .head strong { font-size: 15px; }
+.light-card { display: flex; flex-direction: column; gap: 9px; }
+.light-card .times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.light-card .force.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.light-card .force { display: flex; gap: 8px; }
+.light-card .force button { flex: 1 1 0; }
+
+/* ====================== 4-6. pages de réglage ====================== */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap); align-items: start; }
+/* Deux colonnes au plus, centrées : les champs restent alignés au lieu de
+   s'étaler sur toute la largeur d'un écran de bureau. */
+.narrow-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(260px, 1fr));
+  gap: var(--gap); align-items: start; max-width: 860px; margin: 0 auto;
+}
+@media (max-width: 760px) { .narrow-grid { grid-template-columns: 1fr; } }
+.narrow-row { max-width: 860px; margin-left: auto; margin-right: auto; }
+/* Étalonnage : deux cartes équilibrées, centrées, à largeur bornée. */
+#cal-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); max-width: 900px; margin: 0 auto; }
+/* Connectivité : deux colonnes, quatre cartes. La règle porte les deux
+   classes pour l'emporter sur la grille auto-ajustée d'origine. */
+.health-grid.narrow-grid { grid-template-columns: repeat(2, minmax(260px, 1fr)); }
+@media (max-width: 760px) { .health-grid.narrow-grid { grid-template-columns: 1fr; } }
+/* Une adresse ou un fuseau long se replie au lieu de pousser le reste hors
+   d'alignement. */
+.health-card .line { align-items: baseline; flex-wrap: wrap; }
+.health-card .line > .small { overflow-wrap: anywhere; min-width: 0; }
+.health-card .line > .dot { flex: 0 0 auto; align-self: center; }
+/* Un inter-titre dans une superposition de boucle. */
+.overlay-sub { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-faint); margin: 14px 0 6px; font-weight: 600; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; }
+.form-grid.tight { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 7px; }
+.form-grid .wide { grid-column: 1 / -1; }
+/* Un inter-titre discret dans une superposition : il sépare deux groupes de
+   champs sans ajouter de panneau nommé ni de cadre supplémentaire. */
+.group-head {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;
+  color: var(--text-faint); border-top: 1px solid var(--line-soft); padding-top: 9px;
+}
+
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-size: 13px; color: var(--text); }
+.switch input { appearance: none; width: 38px; height: 21px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--line); position: relative; transition: background 120ms; flex: none; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--text-faint); transition: transform 120ms, background 120ms; }
+.switch input:checked { background: var(--blue-wash); border-color: var(--blue); }
+.switch input:checked::after { transform: translateX(17px); background: var(--blue); }
+.switch input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.phase-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.phase-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-faint); font-weight: 600; padding: 4px 6px; }
+.phase-table td { padding: 3px 6px; border-top: 1px solid var(--line-soft); vertical-align: middle; }
+.phase-table input { padding: 4px 6px; }
+/* Les deux parts d'un ratio restent sur une ligne, dans le tableau comme
+   dans le champ du ratio par défaut. */
+.ratio-cell { display: flex; align-items: center; gap: 4px; }
+.ratio-cell input { width: 62px; text-align: right; flex: none; }
+.ratio-cell span { color: var(--text-faint); }
+.phase-table .eff { font-size: 11.5px; color: var(--text-faint); white-space: nowrap; }
+/* Sur un téléphone, la table des phases tient dans la largeur : cellules
+   resserrées et champs de ratio plus étroits, sans retirer de colonne. */
+@media (max-width: 640px) {
+  .phase-table th, .phase-table td { padding-left: 3px; padding-right: 3px; }
+  .phase-table .ratio-cell input { width: 44px; }
+  .phase-table .ratio-cell { gap: 2px; }
+}
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; align-items: baseline; }
+.kv dt { color: var(--text-dim); }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--gap); align-items: start; }
+.health-card .line { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.health-card .line .what { color: var(--text-dim); font-size: 12.5px; min-width: 0; flex: 1 1 auto; }
+
+.cal-point { border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: 9px; background: var(--surface-2); }
+.cal-point + .cal-point { margin-top: 8px; }
+.cal-point .row { align-items: end; }
+.cal-point .captured { font-size: 12px; color: var(--ok); }
+
+/* ====================== 4. Réservoir : deux cuves ====================== */
+/* Deux colonnes égales ; la circulation occupe les deux (même grille, même
+   espacement) : ses bords sont ceux des deux cuves. */
+.tank-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); max-width: 1200px; margin: 0 auto; }
+.tank-grid > .circulation-card { grid-column: 1 / -1; }
+@media (max-width: 760px) { .tank-grid { grid-template-columns: 1fr; } }
+.circulation-card { display: flex; flex-direction: column; gap: 6px; }
+.circulation-card .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.circulation-card .head h2 { margin: 0; }
+.migration-line { display: flex; align-items: center; gap: 10px; padding: 8px 12px; max-width: 1200px; margin: 0 auto var(--gap); }
+.tank-card { display: flex; flex-direction: column; gap: 10px; }
+.tank-card .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tank-card .head h2 { margin: 0; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--text); }
+.tank-main { display: flex; gap: 16px; align-items: stretch; }
+.gauge { width: 46px; min-height: 110px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); position: relative; overflow: hidden; flex: none; }
+.gauge .fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--blue-strong), var(--blue)); transition: height 300ms; }
+.gauge.unknown .fill { background: repeating-linear-gradient(135deg, var(--surface-3) 0 6px, var(--line) 6px 12px); }
+.tank-card .figures { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tank-card .vol { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tank-card .vol.dim { color: var(--text-dim); font-size: 20px; }
+.tank-card .manual-row .row input { max-width: 140px; }
+.tank-actions { border-top: 1px solid var(--line-soft); padding-top: 8px; }
+
+/* ====================== 6. Connectivité ====================== */
+/* Quatre cartes en grille deux par deux, sur toute la largeur. */
+.conn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); max-width: 1400px; margin: 0 auto; }
+@media (max-width: 760px) { .conn-grid { grid-template-columns: 1fr; } }
+.conn-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.conn-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
+.conn-head h2 { margin: 0; flex: 1 1 auto; }
+.conn-card .line, .status-lines .line { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.conn-card .line .what, .status-lines .line .what { color: var(--text-dim); flex: 0 0 auto; min-width: 140px; }
+.conn-card .line .val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-card .line > .dot, .status-lines .line > .dot { flex: none; }
+.conn-card .clock-now { font-size: 20px; }
+.conn-card .url-line { margin-left: 0; }
+.url-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 6px 16px; font-size: 13px; }
+.url-line a { color: var(--blue); font-weight: 600; overflow-wrap: anywhere; }
+.clock-card .clock-now { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.clock-actions { gap: 6px; }
+.steps-line { display: flex; gap: 6px; list-style: none; padding: 0; margin: 6px 0 0; flex-wrap: wrap; font-size: 12px; }
+.steps-line li { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-faint); }
+.steps-line li.now { border-color: var(--blue); color: var(--blue); }
+.steps-line li.done { border-color: var(--ok); color: var(--ok); }
+.steps-line.failed li.now, .steps-line.failed li:not(.done) { border-color: var(--line); color: var(--text-faint); }
+details.diag summary { cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+details.diag[open] summary { margin-bottom: 8px; }
+
+/* ====================== fenêtre de configuration commune ====================== */
+/* UNE taille pour toutes les fenêtres de configuration, dérivée de la
+   fenêtre du navigateur et jamais du contenu : ~1100 × 650 px sur un
+   ordinateur, bornée par l'espace réellement disponible ; plein écran sur un
+   téléphone ou une fenêtre très basse. Changer d'onglet, afficher une erreur
+   ou un chargement ne la redimensionne ni ne la déplace. */
+:root {
+  --cfg-w: min(1100px, calc(100vw - 32px));
+  --cfg-h: min(650px, calc(100vh - 32px));
+  --cfg-head-h: 58px;
+  --cfg-tabs-h: 44px;
+  --cfg-status-h: 36px;
+  --cfg-foot-h: 56px;
+}
+@supports (height: 100dvh) { :root { --cfg-h: min(650px, calc(100dvh - 32px)); } }
+/* Une tablette en portrait : une seule colonne (voir .panel-cols), mais de la
+   hauteur à revendre — la fenêtre prend cette hauteur, toujours la même pour
+   toutes les fenêtres et tous les onglets. */
+@media (max-width: 900px) and (min-height: 900px) {
+  :root { --cfg-h: min(900px, calc(100vh - 32px)); }
+  @supports (height: 100dvh) { :root { --cfg-h: min(900px, calc(100dvh - 32px)); } }
+}
+dialog.cfgwin {
+  width: var(--cfg-w); height: var(--cfg-h); max-width: none; max-height: none;
+  padding: 0; overflow: hidden; position: fixed;
+}
+dialog.cfgwin[open] { display: flex; flex-direction: column; }
+.cfg-head { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: var(--cfg-head-h); border-bottom: 1px solid var(--line); flex: none; }
+.cfg-head h2 { margin: 0; font-size: 15px; color: var(--text); text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfg-title { display: flex; flex-direction: column; min-width: 0; }
+.cfg-title .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfg-x { font-size: 16px; padding: 4px 9px; flex: none; }
+.cfg-tabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 16px; height: var(--cfg-tabs-h); border-bottom: 1px solid var(--line); flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+/* Une vue seule : un onglet fixe (et « ‹ fenêtre » si elle en remplace une). */
+.cfg-tabs .cfg-tab-static { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; font-weight: 600; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; box-shadow: inset 0 -2px 0 var(--blue); white-space: nowrap; }
+.cfg-tabs button.cfg-back { font-weight: 500; color: var(--blue); }
+/* Un choix et son bouton sur une ligne, sans pleine largeur. */
+.row.pick { flex-wrap: nowrap; max-width: 520px; }
+.row.pick select { flex: 1 1 auto; width: auto; min-width: 0; }
+.cfg-tabs button { border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: transparent; color: var(--text-dim); padding: 0 14px; height: 36px; font-weight: 600; flex: none; }
+.cfg-tabs button.active { background: var(--surface-2); border-color: var(--line); color: var(--text); box-shadow: inset 0 -2px 0 var(--blue); }
+@media (hover: hover) { .cfg-tabs button:hover:not(.active) { color: var(--text); background: var(--surface-3); } }
+.cfg-body { padding: 14px 18px; overflow: auto; flex: 1 1 auto; min-height: 0; }
+#overlay-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+.cfg-status { flex: none; height: var(--cfg-status-h); padding: 0 18px; display: flex; align-items: center; border-top: 1px solid var(--line-soft); overflow: auto; }
+.cfg-status .err { line-height: 1.3; }
+.cfg-foot { display: flex; align-items: center; gap: 8px; padding: 0 16px; height: var(--cfg-foot-h); border-top: 1px solid var(--line); flex: none; }
+/* Une confirmation dans la fenêtre même : elle couvre onglets, contenu et
+   pied, laisse le titre en place, et ne change pas la taille. */
+.cfg-confirm { position: absolute; left: 0; right: 0; bottom: 0; top: var(--cfg-head-h); z-index: 2;
+  background: linear-gradient(180deg, var(--metal-top), var(--metal-bottom)); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+.cfg-confirm[hidden] { display: none; }
+.cfg-confirm h3 { margin: 0; font-size: 16px; }
+.cfg-confirm p { margin: 0; max-width: 620px; color: var(--text-dim); line-height: 1.5; }
+/* Un titre de section, le même dans une fenêtre à onglets et une vue seule. */
+.panel-sec h3, #overlay-body .panel-cols h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-faint); }
+.panel-sec h3:not(:first-child), #overlay-body .panel-cols h3:not(:first-child) { margin-top: 12px; }
+.panel-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; }
+.panel-cols > .col { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.panel-cols > .col > h3 { margin-bottom: -2px; }
+@media (max-width: 820px) { .panel-cols { grid-template-columns: 1fr; gap: 16px; } }
+.help-text { max-width: 820px; display: flex; flex-direction: column; gap: 6px; }
+.help-text h3 { margin: 6px 0 0; font-size: 13px; color: var(--text); text-transform: none; letter-spacing: 0; }
+.help-text p { margin: 0; font-size: 13px; color: var(--text-dim); line-height: 1.45; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 30px; }
+.act-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.act-line input[type="date"] { width: 150px; }
+.act-line input[type="time"] { width: 110px; }
+.status-lines { display: flex; flex-direction: column; gap: 6px; }
+.net-rows { display: flex; flex-direction: column; gap: 4px; min-height: calc(6 * 38px + 5 * 4px); }
+.net-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; text-align: left; height: 38px; padding: 0 10px; }
+.net-row .ssid { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Quatre barres de hauteur croissante ; celles du niveau reçu sont claires. */
+.sig { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: 0 0 auto; }
+.sig i { display: block; width: 3px; border-radius: 1px; background: var(--line); }
+.sig i:nth-child(1) { height: 4px; }
+.sig i:nth-child(2) { height: 6px; }
+.sig i:nth-child(3) { height: 9px; }
+.sig i:nth-child(4) { height: 12px; }
+.sig i.on { background: var(--text-dim); }
+.net-row.chosen { border-color: var(--blue); background: var(--blue-wash); }
+.maint-list { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.maint-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); background: var(--surface-2); }
+.kv dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.field .help { margin-top: 3px; }
+.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.steps .inline { display: inline-flex; margin-left: 4px; vertical-align: middle; }
+.steps .inline input { width: 76px; }
+.run-info { margin-top: 4px; color: var(--text-dim); }
+.cal-result { font-size: 13px; font-weight: 600; }
+.cal-result.ok { color: var(--ok); }
+.cal-result.warn { color: var(--warn); }
+.sensor-box { border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: 10px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+.live-big { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.live-big.ok { color: var(--ok); }
+.live-big.warn { color: var(--text-dim); }
+.cal-rows { display: flex; flex-direction: column; gap: 6px; }
+.cal-row { display: grid; grid-template-columns: 92px 84px auto 84px auto 1fr auto; gap: 6px; align-items: center; font-size: 13px; }
+.cal-row .what { color: var(--text-dim); }
+@media (max-width: 520px) { .cal-row { grid-template-columns: 1fr 1fr; } .cal-row .what { grid-column: 1 / -1; } }
+.cal-svg { width: 100%; max-width: 420px; height: auto; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); }
+.cal-svg .axis { stroke: var(--line); stroke-width: 1; }
+.cal-svg .curve { fill: none; stroke: var(--blue); stroke-width: 2; }
+.cal-svg .pt { fill: var(--surface-3); stroke: var(--blue); stroke-width: 1.5; }
+.cal-svg .pt.cap { fill: var(--blue); }
+.cal-svg .now { stroke: var(--ok); stroke-dasharray: 3 3; }
+.cal-svg .lbl { fill: var(--text-faint); font-size: 10px; }
+/* Téléphone ou fenêtre très basse : la même enveloppe en plein écran, de la
+   même taille d'un onglet à l'autre ; seule la zone de contenu défile si un
+   zoom ou un clavier à l'écran l'exige. */
+@media (max-width: 640px), (max-height: 520px) {
+  :root { --cfg-w: 100vw; --cfg-h: 100vh; --cfg-head-h: 54px; --cfg-tabs-h: 42px; --cfg-foot-h: 56px; }
+  @supports (height: 100dvh) { :root { --cfg-h: 100dvh; } }
+  dialog.cfgwin { border-radius: 0; margin: 0; inset: 0; border: 0; }
+  .cfg-body { padding: 12px 14px; }
+}
+/* Cibles tactiles confortables sur un écran tactile. */
+@media (pointer: coarse) {
+  button { min-height: 38px; }
+  button.small { min-height: 34px; }
+  input[type="text"], input[type="number"], input[type="password"], select { min-height: 38px; }
+}
+
+/* ====================== superpositions ====================== */
+dialog {
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 0;
+  background: linear-gradient(180deg, var(--metal-top), var(--metal-bottom));
+  color: var(--text); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  max-width: min(440px, calc(100vw - 24px)); width: 100%;
+}
+dialog::backdrop { background: rgba(5, 8, 12, 0.6); }
+dialog .dlg-head { padding: 11px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+dialog .dlg-head h2 { margin: 0; font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--text); }
+dialog .dlg-body { padding: 13px 14px; display: grid; gap: 10px; max-height: min(70vh, 560px); overflow: auto; }
+/* La liste des réseaux : une hauteur fixe, pour que la superposition ne
+   change pas de taille à chaque balayage. */
+.net-list { width: 100%; font-variant-numeric: tabular-nums; }
+.net-list option { padding: 3px 4px; }
+.net-list option:disabled { color: var(--text-faint); }
+dialog .dlg-foot { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+dialog .dlg-foot .err { margin-right: auto; }
+
+.readonly-line { font-size: 12px; color: var(--text-faint); }
+.calc-line { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.calc-line input { width: 82px; text-align: right; }
+.calc-line .res { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+  background: var(--surface-3); border: 1px solid var(--line); color: var(--text);
+  padding: 8px 14px; border-radius: var(--radius); box-shadow: var(--shadow);
+  font-size: 13px; z-index: 50; max-width: min(520px, 92vw);
+}
+.toast[hidden] { display: none; }
+.toast.bad { border-color: var(--bad); color: var(--bad); }
+
+.banner { padding: 10px 14px; background: var(--bad-wash); color: var(--bad); }
+
+/* ====================== 5. Capteur PHEC ====================== */
+#tab-sensor { display: none; }
+#tab-sensor.active { display: flex; flex-direction: column; gap: var(--gap); }
+.subtabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line-soft); padding-bottom: 6px; }
+.subtabs button { background: transparent; border-color: transparent; color: var(--text-dim); padding: 5px 11px; }
+.subtabs button.active { color: var(--text); border-color: var(--blue-dim); background: var(--blue-wash); font-weight: 600; }
+.subtabs #sensor-status { text-align: right; min-width: 180px; }
+.sensor-view { min-height: 0; }
+.phec-summary { margin-bottom: var(--gap); }
+.phec-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
+.phec-reading { grid-column: span 2; display: flex; flex-direction: column; gap: 4px; }
+.phec-reading.big { grid-column: span 3; }
+.phec-reading .name { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.phec-reading .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.phec-reading.big .value { font-size: 30px; }
+.phec-reading .value .unit { font-size: 13px; font-weight: 400; color: var(--text-dim); margin-left: 4px; }
+.phec-reading.ph .value { color: var(--ph); }
+.phec-reading.ec_ms_cm .value { color: var(--ec); }
+.phec-reading.temperature_c .value { color: var(--temp); }
+.phec-reading.tds_ppm .value { color: var(--tds); }
+.phec-reading.salinity_ppm .value { color: var(--sal); }
+@media (max-width: 760px) {
+  .phec-grid { grid-template-columns: 1fr 1fr; }
+  .phec-reading, .phec-reading.big { grid-column: span 1; }
+}
+.phec-two { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; gap: var(--gap); }
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.comm-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.comm-table th, .comm-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.comm-table thead th { color: var(--text-faint); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.comm-table tbody th { color: var(--text-dim); font-weight: 500; white-space: nowrap; }
+.comm-table td { font-variant-numeric: tabular-nums; }
+.comm-table.trace td { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+.notice { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 8px; font-size: 12.5px; }
+.notice.bad { border-color: var(--bad); background: var(--bad-wash); }
+.notice.warn { border-color: var(--warn); background: var(--warn-wash); }
+.migration-list { margin: 0; padding-left: 18px; }
+.migration-list li { margin: 3px 0; }
+.migration-list .warn-text { color: var(--warn); }
+#card-migration { margin-bottom: var(--gap); }
+details.help { margin-top: 10px; }
+details.help summary { cursor: pointer; color: var(--text-dim); font-size: 12.5px; }
+.cal-wrap { display: flex; flex-direction: column; gap: var(--gap); align-items: center; }
+.cal-wrap > .card { width: 100%; max-width: 860px; }
+.cal-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); width: 100%; max-width: 860px; }
+@media (max-width: 640px) { .cal-pair { grid-template-columns: 1fr; } }
+.cal-start { position: relative; }
+.wizard { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.cal-steps { margin: 0; padding-left: 20px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.cal-steps li.verified { color: var(--ok); }
+.cal-steps li.verification_failed, .cal-steps li.outcome_unknown { color: var(--bad); }
+.cal-steps li.acknowledged { color: var(--warn); }
+.cal-live { align-items: baseline; }
+.cal-live .value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-live .value .unit { font-size: 13px; font-weight: 400; color: var(--text-dim); margin-left: 4px; }
+.cal-stability { display: flex; flex-direction: column; gap: 5px; }
+.diag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--gap); align-items: start; }
+
+/* Réseau : après le succès, où retrouver le nœud (souvent depuis un téléphone). */
+.net-next { margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--ok); border-radius: 8px;
+  background: var(--ok-wash); display: grid; gap: 6px; line-height: 1.4; overflow-wrap: anywhere; }
+.net-next[hidden] { display: none; }
+.net-next .net-next-title { font-weight: 600; color: var(--ok); }
+.net-next a { color: var(--ok); font-weight: 600; font-size: 1.05em; }

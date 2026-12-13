@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- N-channel enhancement MOSFET: gate plate, broken channel, drain (top),
+       source (bottom), body tied to source, arrow pointing into the channel.
+       A dark tile keeps it legible in light and dark browser chrome. -->
+  <rect x="0.5" y="0.5" width="31" height="31" rx="6" fill="#151a22" stroke="#3d8bfd" stroke-width="1"/>
+  <g fill="none" stroke="#e6ecf3" stroke-width="2.4" stroke-linecap="square">
+    <path d="M3 18H9.5M9.5 9V24"/>
+    <path d="M13 6.5V11.5M13 15.5V20.5M13 24V28.5" stroke="#6fb6f2"/>
+    <path d="M13 9H23V2.5M13 18H23V26.2M13 26.2H23V30"/>
+  </g>
+  <path d="M13.6 18L19 14.6V21.4Z" fill="#6fb6f2"/>
+</svg>

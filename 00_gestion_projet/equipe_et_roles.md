@@ -17,14 +17,14 @@ Un « responsable » n'est pas le seul à travailler sur un domaine : c'est la p
 | Domaine | Dossiers | Responsable |
 |---|---|---|
 | Gestion de projet | `00_gestion_projet` | Emile-Electrique |
-| Cahier des charges et architecture | `machine_v2/01_…` et `02_…` | |
-| Électrique et électronique | `machine_v2/03_electrique` | |
-| Mécanique et hydraulique | `machine_v2/04_mecanique` | |
-| Logiciel | `machine_v2/05_logiciel` | |
-| Nomenclature et achats | `machine_v2/06_nomenclature`, `08_production` | |
-| Essais et qualité | `machine_v2/07_essais` | |
+| Cahier des charges | `01_cahier_des_charges` | |
+| Électrique et électronique | `03_electrique` | |
+| Mécanique et hydraulique | `04_mecanique` | |
+| Logiciel | `05_logiciel` | |
+| BOM et achats | `06_BOM`, `08_production` | |
+| Tests et qualité | `07_tests` | |
 | Finances | `09_finances` | |
-| Communication (notes, vlogs) | `machine_v2/log`, `10_journal` | |
+| Communication (notes, vlogs) | `10_log` | |
 
 ## Entente entre collaborateurs
 

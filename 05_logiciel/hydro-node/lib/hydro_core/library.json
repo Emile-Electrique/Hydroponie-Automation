@@ -1,0 +1,14 @@
+{
+  "name": "hydro_core",
+  "version": "0.1.0",
+  "description": "Hardware-independent hydroponics control, dose ledger, LocalT record and journal logic. No Arduino, FreeRTOS or ESP-IDF headers; compiled both into the ESP32 firmware and into the host test executable.",
+  "keywords": "hydroponics, localt, journal, controller",
+  "license": "Proprietary",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "libCompatMode": "off"
+  }
+}

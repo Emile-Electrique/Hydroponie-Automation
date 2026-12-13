@@ -1,0 +1,479 @@
+{
+  "config_revision": 7,
+  "storage": "loaded",
+  "objects": {
+    "profile": {
+      "revision": 2,
+      "name": "Lettuce — established plants",
+      "stage": "established",
+      "ph": {
+        "hard_low": 4.8,
+        "warn_low": 5.3,
+        "band_low": 5.6,
+        "target": 5.8,
+        "band_high": 6.0,
+        "warn_high": 6.3,
+        "hard_high": 6.8
+      },
+      "ph_min": 5.6,
+      "ph_max": 6.0,
+      "ec_tolerance_ms_cm": {
+        "band_low": 0.1,
+        "band_high": 0.1,
+        "warn_low": 0.3,
+        "warn_high": 0.3,
+        "hard_low": 1.0,
+        "hard_high": 1.0
+      },
+      "threshold_semantics": "working band inclusive; warning and hard bounds strict"
+    },
+    "recipe": {
+      "revision": 2,
+      "max": 5,
+      "selected": 0,
+      "selected_id": 1,
+      "dose_strength": "installation.ec_dose_ml_per_l",
+      "selection_scope": "next_session",
+      "recipes": [
+        {
+          "id": 1,
+          "name": "Laitue",
+          "ratio_a": 1,
+          "ratio_b": 1,
+          "phases": [
+            {
+              "index": 0,
+              "days": 7,
+              "target_ms_cm": 0.6,
+              "ratio_a": 0,
+              "ratio_b": 0,
+              "ratio_inherited": true,
+              "effective_ratio_a": 1,
+              "effective_ratio_b": 1,
+              "start_day": 0,
+              "end_day": 7
+            },
+            {
+              "index": 1,
+              "days": 7,
+              "target_ms_cm": 1.4,
+              "ratio_a": 150,
+              "ratio_b": 100,
+              "ratio_inherited": false,
+              "effective_ratio_a": 150,
+              "effective_ratio_b": 100,
+              "start_day": 7,
+              "end_day": 14
+            },
+            {
+              "index": 2,
+              "days": 7,
+              "target_ms_cm": 1.5,
+              "ratio_a": 0,
+              "ratio_b": 0,
+              "ratio_inherited": true,
+              "effective_ratio_a": 1,
+              "effective_ratio_b": 1,
+              "start_day": 14,
+              "end_day": 21
+            }
+          ],
+          "total_days": 21,
+          "order": "a_then_b",
+          "ratio_semantics": "relative parts of delivered nutrient volume, not run times"
+        },
+        {
+          "id": 2,
+          "name": "Basilic",
+          "ratio_a": 1,
+          "ratio_b": 1,
+          "phases": [
+            {
+              "index": 0,
+              "days": 10,
+              "target_ms_cm": 0.8,
+              "ratio_a": 0,
+              "ratio_b": 0,
+              "ratio_inherited": true,
+              "effective_ratio_a": 1,
+              "effective_ratio_b": 1,
+              "start_day": 0,
+              "end_day": 10
+            },
+            {
+              "index": 1,
+              "days": 14,
+              "target_ms_cm": 1.6,
+              "ratio_a": 0,
+              "ratio_b": 0,
+              "ratio_inherited": true,
+              "effective_ratio_a": 1,
+              "effective_ratio_b": 1,
+              "start_day": 10,
+              "end_day": 24
+            }
+          ],
+          "total_days": 24,
+          "order": "a_then_b",
+          "ratio_semantics": "relative parts of delivered nutrient volume, not run times"
+        }
+      ]
+    },
+    "installation": {
+      "revision": 3,
+      "pumps": [
+        {
+          "instance": "pump-1",
+          "role": "nutrient_a",
+          "cal_volume_ml": 33.0,
+          "cal_duration_s": 2.0,
+          "cal_from_legacy_rate": false,
+          "rate_ml_per_s": 16.5,
+          "min_pulse_ms": 200,
+          "max_pulse_ms": 30000,
+          "max_action_ml": 60.0,
+          "max_hour_ml": 200.0,
+          "max_24h_ml": 800.0,
+          "max_batch_ml": 2000.0,
+          "min_action_ml": 1.0,
+          "post_dose_wait_s": 300.0,
+          "loop": "ec",
+          "cal_method": "measured_run",
+          "cal_utc_ms": 1795100000000
+        },
+        {
+          "instance": "pump-2",
+          "role": "nutrient_b",
+          "cal_volume_ml": 33.0,
+          "cal_duration_s": 2.0,
+          "cal_from_legacy_rate": false,
+          "rate_ml_per_s": 16.5,
+          "min_pulse_ms": 200,
+          "max_pulse_ms": 30000,
+          "max_action_ml": 60.0,
+          "max_hour_ml": 200.0,
+          "max_24h_ml": 800.0,
+          "max_batch_ml": 2000.0,
+          "min_action_ml": 1.0,
+          "post_dose_wait_s": 300.0,
+          "loop": "ec",
+          "cal_method": "measured_run",
+          "cal_utc_ms": 1795100000000
+        },
+        {
+          "instance": "pump-3",
+          "role": "ph_up",
+          "cal_volume_ml": 33.0,
+          "cal_duration_s": 2.0,
+          "cal_from_legacy_rate": false,
+          "rate_ml_per_s": 16.5,
+          "min_pulse_ms": 200,
+          "max_pulse_ms": 30000,
+          "max_action_ml": 60.0,
+          "max_hour_ml": 200.0,
+          "max_24h_ml": 800.0,
+          "max_batch_ml": 2000.0,
+          "min_action_ml": 1.0,
+          "post_dose_wait_s": 600.0,
+          "loop": "ph",
+          "cal_method": "measured_run",
+          "cal_utc_ms": 1795100000000
+        },
+        {
+          "instance": "pump-4",
+          "role": "ph_down",
+          "cal_volume_ml": 33.0,
+          "cal_duration_s": 2.0,
+          "cal_from_legacy_rate": false,
+          "rate_ml_per_s": 16.5,
+          "min_pulse_ms": 200,
+          "max_pulse_ms": 30000,
+          "max_action_ml": 60.0,
+          "max_hour_ml": 200.0,
+          "max_24h_ml": 800.0,
+          "max_batch_ml": 2000.0,
+          "min_action_ml": 1.0,
+          "post_dose_wait_s": 600.0,
+          "loop": "ph",
+          "cal_method": "measured_run",
+          "cal_utc_ms": 1795100000000
+        }
+      ],
+      "ph_max_pulses_24h": 8,
+      "ph_min_response": null,
+      "ec_min_response_ms_cm": null,
+      "max_ineffective": 3,
+      "allow_reversal": false,
+      "circulation_required": true,
+      "inventory_gate": "block_when_empty",
+      "inventory_checkpoint_s": 60,
+      "hardware_max_run_ms": 300000,
+      "ec_dose_ml_per_l": 0.5,
+      "ph_up_ml_per_l": 0.05,
+      "ph_down_ml_per_l": 0.05,
+      "ec_persistence_s": 120,
+      "ph_persistence_s": 120,
+      "legacy_ph_up_ml_per_correction": null,
+      "legacy_ph_down_ml_per_correction": null
+    },
+    "calibration": {
+      "revision": 4,
+      "ph": {
+        "method": "two_point_current",
+        "calibration_id": "ph-cal-example-1",
+        "point1": {
+          "current_ma": 8.0,
+          "ph": 4.0
+        },
+        "point2": {
+          "current_ma": 12.0,
+          "ph": 7.0
+        },
+        "slope_ph_per_ma": 0.75,
+        "offset_ph": -2,
+        "shunt_ohm": 150.0,
+        "loop_min_ma": 3.6,
+        "loop_max_ma": 20.5,
+        "plausible_min": 0.0,
+        "plausible_max": 14.0,
+        "calibrated_utc_ms": null
+      },
+      "ec": {
+        "enabled": true,
+        "method": "two_point_mv",
+        "calibration_id": "ec-cal-example-1",
+        "point1": {
+          "adc_mv": 200,
+          "ec_ms_cm": 0.5
+        },
+        "point2": {
+          "adc_mv": 600,
+          "ec_ms_cm": 2.5
+        },
+        "slope_ms_cm_per_mv": 0.005,
+        "offset_ms_cm": -0.5,
+        "basis": "ec_uncompensated",
+        "assumed_temperature_c": null,
+        "alpha_percent_per_c": 2.0,
+        "measurable_min_mv": 100,
+        "measurable_max_mv": 950,
+        "plausible_max_ms_cm": 10.0,
+        "calibrated_utc_ms": null
+      }
+    },
+    "timing": {
+      "revision": 1,
+      "acquisition_period_ms": 1000,
+      "live_period_ms": 2000,
+      "archive_period_ms": 5000,
+      "decision_interval_s": 30,
+      "persistence_s": 120,
+      "warning_persistence_s": 120,
+      "final_mix_s": 300,
+      "stable_window_s": 120,
+      "min_correction_interval_s": 600,
+      "max_settle_s": 1200,
+      "max_sensor_age_ms": 10000,
+      "baseline_mix_s": 300,
+      "ph_stable_range": 0.05,
+      "ph_stable_slope_per_min": 0.02,
+      "ec_stable_range_ms_cm": 0.03,
+      "ec_stable_slope_ms_cm_per_min": 0.02
+    },
+    "schedule": {
+      "revision": 2,
+      "light1": {
+        "on": "07:00",
+        "off": "21:00",
+        "scheduled": true,
+        "override": "none",
+        "override_scope": "until_schedule_applied"
+      },
+      "light2": {
+        "on": "08:00",
+        "off": "20:00",
+        "scheduled": true,
+        "override": "none",
+        "override_scope": "until_schedule_applied"
+      },
+      "circulation_on": false,
+      "legacy_circulation": null,
+      "semantics": "ON inclusive, OFF exclusive; an override lasts until the next boundary"
+    },
+    "control": {
+      "revision": 2,
+      "ec_enabled": true,
+      "ph_enabled": true,
+      "reservoir_l": 60.0,
+      "mode": "loops"
+    },
+    "network": {
+      "revision": 1,
+      "wifi_ssid": "LocalT",
+      "wifi_password_set": true,
+      "hostname": "hydro-node",
+      "pc_logging_enabled": true,
+      "mqtt_host": "",
+      "mqtt_port": 1883,
+      "mqtt_keepalive_s": 30,
+      "mqtt_user_set": false,
+      "mqtt_password_set": false,
+      "heartbeat_s": 30,
+      "delivery_mode": "live_only",
+      "ntp_host": "192.168.1.50",
+      "timezone": "EST5EDT,M3.2.0/2,M11.1.0/2",
+      "holdover_min": 15,
+      "ap_ssid": "",
+      "ota_password_set": false,
+      "operator_password_set": true,
+      "rtc_enabled": true,
+      "machine_name": "",
+      "location": ""
+    },
+    "sensor": {
+      "revision": 3,
+      "transceiver": "auto_direction",
+      "tx_pin": 23,
+      "rx_pin": 18,
+      "de_pin": null,
+      "de_active_high": true,
+      "electrode": "k1",
+      "extended_address": false,
+      "parity_capability": false,
+      "instrument_label": "phec-bac-1",
+      "poll_period_ms": 1000,
+      "response_timeout_ms": 300,
+      "read_retries": 0,
+      "freshness_ms": 3000,
+      "fail_cycles": 3,
+      "ready_polls": 3,
+      "settle_s": 10,
+      "median_window": 3,
+      "ui_smoothing_ms": 3000,
+      "cal_reminder_days": 90,
+      "cal_window_s": 20,
+      "cal_min_samples": 10,
+      "cal_ph_p2p": 0.03,
+      "cal_temp_p2p_c": 0.2,
+      "cal_ph_verify": 0.05,
+      "cal_ec_immersion_s": 60,
+      "cal_exit_settle_s": 20
+    },
+    "tanks": {
+      "revision": 1,
+      "tanks": [
+        {
+          "id": "solution",
+          "name": "Solution nutritive",
+          "capacity_l": 80.0,
+          "source": "manual",
+          "manual_l": null,
+          "vl53l0x": {
+            "xshut_pin": 19,
+            "i2c_address": 48
+          },
+          "hcsr04": {
+            "trig_pin": 13,
+            "echo_pin": 35
+          },
+          "period_ms": 1000,
+          "median_window": 5,
+          "stale_ms": 5000,
+          "stable_mm": 8,
+          "calibration": {
+            "kind": "none",
+            "source": "manual",
+            "usable": false,
+            "matches_source": false,
+            "utc_ms": null,
+            "points": []
+          },
+          "alarms": {
+            "low_l": null,
+            "high_l": null,
+            "hysteresis_l": null,
+            "delay_s": 10,
+            "low_blocks_dosing": true
+          }
+        },
+        {
+          "id": "reserve",
+          "name": "Réserve d’eau",
+          "capacity_l": 200.0,
+          "source": "hcsr04",
+          "manual_l": null,
+          "vl53l0x": {
+            "xshut_pin": 33,
+            "i2c_address": 49
+          },
+          "hcsr04": {
+            "trig_pin": 14,
+            "echo_pin": 33
+          },
+          "period_ms": 1000,
+          "median_window": 5,
+          "stale_ms": 5000,
+          "stable_mm": 8,
+          "calibration": {
+            "kind": "two_point",
+            "source": "hcsr04",
+            "usable": true,
+            "matches_source": true,
+            "utc_ms": 1795100000000,
+            "points": [
+              {
+                "distance_mm": 900,
+                "volume_l": 20.0,
+                "captured": true
+              },
+              {
+                "distance_mm": 300,
+                "volume_l": 180.0,
+                "captured": true
+              }
+            ]
+          },
+          "alarms": {
+            "low_l": 40.0,
+            "high_l": null,
+            "hysteresis_l": 5.0,
+            "delay_s": 10
+          }
+        }
+      ],
+      "bus": {
+        "sda_pin": 21,
+        "scl_pin": 22
+      }
+    }
+  },
+  "commissioning_missing": {
+    "monitor": [],
+    "ph_ec_auto": [],
+    "ph_only_auto": [],
+    "ph_only_scheduled_nutrients": []
+  },
+  "hardware": {
+    "max_pump_run_ms": 300000,
+    "outputs_active_high": true,
+    "measurement": "PHEC five-in-one instrument, RS-485 Modbus RTU via an external transceiver on UART2",
+    "rs485_pins": {
+      "tx_rx": "GPIO18 / GPIO23, either way round, as wired",
+      "installed": {
+        "transceiver": "auto_direction",
+        "tx_pin": 23,
+        "rx_pin": 18,
+        "wiring": "converter TXD on GPIO23 (ESP32 TX), converter RXD on GPIO18 (ESP32 RX), VCC from 3V3"
+      },
+      "direction_allowed": [
+        13,
+        14,
+        19,
+        21,
+        22,
+        33
+      ]
+    },
+    "retired_inputs": "GPIO34 (pH) and GPIO32 (EC) are no longer configured or read"
+  }
+}

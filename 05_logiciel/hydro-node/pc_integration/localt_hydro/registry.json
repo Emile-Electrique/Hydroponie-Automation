@@ -1,0 +1,3457 @@
+{
+  "registry_format": 2,
+  "payload_schema": "localt.hydroponics.v1",
+  "delivery_mode": "live_only",
+  "transport_schema_version": 1,
+  "config_format_version": 10,
+  "ledger_format_version": 5,
+  "generated_by": "tools/gen_schemas.py",
+  "sources": [
+    "lib/hydro_core/src/hc_config.cpp",
+    "lib/hydro_core/src/hc_config.h",
+    "lib/hydro_core/src/hc_dose.cpp",
+    "lib/hydro_core/src/hc_engine.cpp",
+    "lib/hydro_core/src/hc_inventory.cpp",
+    "lib/hydro_core/src/hc_inventory.h",
+    "lib/hydro_core/src/hc_ledger.h",
+    "lib/hydro_core/src/hc_live.cpp",
+    "lib/hydro_core/src/hc_live.h",
+    "lib/hydro_core/src/hc_outputs.cpp",
+    "lib/hydro_core/src/hc_phec.cpp",
+    "lib/hydro_core/src/hc_records.cpp",
+    "lib/hydro_core/src/hc_records.h",
+    "lib/hydro_core/src/hc_types.cpp",
+    "src/app_config.h",
+    "src/control_service.cpp",
+    "src/mqtt_service.cpp",
+    "src/shared_state.cpp"
+  ],
+  "identity": {
+    "dedup_key": [
+      "node_id",
+      "boot_id",
+      "record_seq"
+    ],
+    "node_id": "stable identity: lt-<12 hex digits of the factory Wi-Fi station MAC>; sim-<mac> for the simulation build; independent of the hostname",
+    "boot_id": "128 random bits per boot, 32 lowercase hexadecimal characters",
+    "record_seq": "unsigned 64-bit counter of the records this boot handed to the MQTT client (samples and events share it), starting at 1, serialized as a decimal string; store it in an exact type such as NUMERIC(20,0), never a signed BIGINT cast",
+    "immutability": "a record's bytes never change; the same key with different bytes is a conflict",
+    "sequence_gaps": "a gap in record_seq within one boot means a record was lost in transit (QoS 0) or its publication failed. A period in which nothing could be published (logging disabled, broker unavailable, sample no longer fresh) consumes no record_seq. Neither is ever replayed."
+  },
+  "delivery": {
+    "mode": "live_only",
+    "sample_max_publish_delay_ms": 2000,
+    "collector_status_stale_ms": 15000,
+    "rules": [
+      "records are published at QoS 0, not retained, when they are created; the node keeps no backlog and never retries, replays or backfills",
+      "a sample is built only while PC logging is enabled and the broker is connected, from an acquisition cycle newer than the previous sample, and is discarded if it cannot be handed to the broker within sample_max_publish_delay_ms; it is never re-stamped as fresh",
+      "events are published only while connected; events and samples pending in RAM are cleared on every connection change",
+      "the node does not subscribe to /ack and never waits for an acknowledgement from this profile's collector",
+      "a missing stretch of records is an expected coverage gap, not an error; a (re)started collector stores what it receives from then on and never requests node history",
+      "collector readiness is reported by the node only from a fresh collector_status heartbeat (younger than collector_status_stale_ms by node monotonic time); a broker connection alone is never shown as data saved. Readiness never gates local control or manual outputs",
+      "the retained /meta carries this boot's facts and the current bottle and output-ownership state is in every sample: present state, not a replay of missed transactions"
+    ]
+  },
+  "topics": {
+    "root": "localt/v1/nodes/<node_id>",
+    "records": {
+      "direction": "node_to_collector",
+      "qos": 0,
+      "retained": false,
+      "delivery_mode": "live_only",
+      "schema": "localt.hydroponics.v1.record.schema.json"
+    },
+    "availability": {
+      "direction": "node_and_broker_last_will",
+      "qos": 1,
+      "retained": true,
+      "schema": "localt.hydroponics.v1.availability.schema.json"
+    },
+    "meta": {
+      "direction": "node_to_observers",
+      "qos": 1,
+      "retained": true,
+      "schema": "localt.hydroponics.v1.meta.schema.json"
+    },
+    "health": {
+      "direction": "node_to_observers",
+      "qos": 0,
+      "retained": false,
+      "schema": "localt.hydroponics.v1.health.schema.json"
+    },
+    "collector_status": {
+      "topic": "localt/v1/collector/status",
+      "direction": "collector_to_nodes",
+      "qos": 0,
+      "retained": false,
+      "recommended_period_ms": 5000,
+      "stale_after_ms": 15000,
+      "schema": "localt.v1.collector-status.schema.json",
+      "meaning": "the collector and its database are ready to store fresh records; diagnostic only"
+    },
+    "ack": {
+      "subscribed": false,
+      "note": "not used by the live_only profile; other LocalT profiles keep their own acknowledgement contract unchanged"
+    },
+    "commands": {
+      "subscribed": false,
+      "note": "PC-to-node actuation is not part of this firmware version"
+    }
+  },
+  "limits": {
+    "sample_json_max_bytes": 7680,
+    "event_json_max_bytes": 3072,
+    "status_json_max_bytes": 7680,
+    "collector_status_max_bytes": 512,
+    "u64_max": "18446744073709551615"
+  },
+  "type_codes": {
+    "u64s": "unsigned 64-bit integer as a canonical decimal string (no sign, no leading zero); parsers must also check <= 18446744073709551615",
+    "u64s+": "as u64s, non-zero",
+    "u32": "JSON integer 0..4294967295",
+    "u16": "JSON integer 0..65535",
+    "u8": "JSON integer 0..255",
+    "i64": "JSON integer in the signed 64-bit range",
+    "period_ms": "JSON integer 100..600000 (milliseconds)",
+    "num": "finite JSON number written by integer fixed-point arithmetic; keep it as an exact decimal",
+    "num+": "as num, >= 0",
+    "bool": "JSON boolean",
+    "null": "always JSON null, for example feedback that does not exist on this hardware",
+    "text": "non-empty UTF-8 string",
+    "short_text": "non-empty UTF-8 string of at most 47 bytes",
+    "code": "machine-readable reason code, at most 47 bytes",
+    "id": "batch or request identifier",
+    "node_id": "stable node identity, safe inside an MQTT topic level",
+    "boot_id": "128-bit boot identity, 32 lowercase hex characters",
+    "obj": "any JSON object (redacted configuration snapshot)"
+  },
+  "type_syntax": {
+    "<code>?": "the value may also be JSON null",
+    "const:<json>": "exactly this JSON value (type-exact: 1 is not true)",
+    "enum:<name>": "one string of enums.<name>",
+    "arr:enum:<name>": "JSON array of distinct strings of enums.<name>",
+    "ref:<object>": "JSON object described by objects.<object>",
+    "arr:ref:<object>": "JSON array of objects.<object>",
+    "arr:<code>": "JSON array of values of the primitive <code>"
+  },
+  "rules": {
+    "time_validity": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "sample_time",
+        "event_time"
+      ],
+      "text": "time_valid true requires an integer utc_ms and quality synced or holdover; time_valid false requires utc_ms, source, sync_age_ms and uncertainty_ms to be null. quality unsynced therefore never has time_valid true."
+    },
+    "mono_ordering": {
+      "expressed_in_json_schema": false,
+      "applies_to": [
+        "sample_time"
+      ],
+      "text": "mono_start_us <= mono_mid_us <= mono_end_us."
+    },
+    "measurement_quality": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "measurement_ph",
+        "measurement_ec_ms_cm",
+        "measurement_temperature_c",
+        "measurement_tds_ppm",
+        "measurement_salinity_ppm"
+      ],
+      "text": "a channel with a quality other than ok or at_full_scale has value null and valid false; valid true requires quality ok or at_full_scale, a value, reason null and age_ms; valid false requires a reason (stale when the value aged out)."
+    },
+    "sensor_fault_variant": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "body_sensor_fault"
+      ],
+      "text": "dosing_stopped true (the fault stop of a session or reservoir dose) carries link_state, ph_gate, ec_gate and interrupted_action_id; dosing_stopped false (a channel that stayed unusable) carries sensor_instance and unusable_for_ms."
+    },
+    "sample_context": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "record:sample"
+      ],
+      "text": "config_revision, revisions and control.targets are all null (no configuration context) or all present."
+    },
+    "sample_live_state": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "sample_control"
+      ],
+      "text": "output_owner, output_generation, schedules_suspended and ec_loop_enabled and ph_loop_enabled are all null (no present-state extras) or all present."
+    },
+    "water_additions": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "record:sample"
+      ],
+      "text": "water and additions_estimated are both null (no batch volume) or both present."
+    },
+    "measurement_freshness": {
+      "expressed_in_json_schema": false,
+      "applies_to": [
+        "record:sample"
+      ],
+      "text": "a measurement with valid true has age_ms <= acquisition.max_input_age_ms of the same record."
+    },
+    "inventory_quantity": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "bottle"
+      ],
+      "text": "basis unknown requires remaining_ml and saved_remaining_ml to be null; without a remaining_ml value, low and empty are false. An unknown quantity is never zero."
+    },
+    "inventory_slots": {
+      "expressed_in_json_schema": true,
+      "applies_to": [
+        "inventory"
+      ],
+      "text": "bottles lists exactly bottle-1, bottle-2, bottle-3 and bottle-4, in that order."
+    },
+    "no_secrets": {
+      "expressed_in_json_schema": false,
+      "applies_to": [
+        "body_config_changed"
+      ],
+      "text": "config_changed.effective never holds a string or number under a key naming a password, passphrase, secret, token, psk or credential; secrets appear only as boolean presence flags."
+    }
+  },
+  "measurements": [
+    {
+      "key": "ph",
+      "json_path": "measurements.ph",
+      "sensor_instance": "phec-0/ph",
+      "unit": "pH",
+      "value_type": "decimal, 3 fractional digits (instrument resolution 0.01)",
+      "display_name": {
+        "fr": "pH",
+        "en": "pH"
+      },
+      "value_field": "value",
+      "valid_field": "valid",
+      "quality_field": "quality",
+      "reason_field": "reason",
+      "observation_time_field": "time.mono_start_us (controller receipt of the frame)",
+      "age_field": "age_ms",
+      "identity_fields": "node_id, boot_id, acquisition.sample_sequence",
+      "raw_fields": {
+        "raw": {
+          "unit": "register word",
+          "meaning": "register 0x0000, unsigned / 100"
+        },
+        "decoded_value": {
+          "unit": "pH",
+          "meaning": "decoded regardless of validity; diagnostic only"
+        }
+      },
+      "interface": "PHEC five-in-one instrument, RS-485 Modbus RTU FC03 0x0000-0x0004, one transaction per frame",
+      "controller_value_field": "control_value",
+      "gate_field": "gate",
+      "aggregation": "aggregate valid values only; never across electrode_profile, sensor calibration revision or source changes",
+      "charting": "plot value where valid; break the line at invalid samples, boot_id changes and gaps longer than 1.5 x acquisition.publication_period_ms; draw bands from each record's control.targets"
+    },
+    {
+      "key": "ec_ms_cm",
+      "json_path": "measurements.ec_ms_cm",
+      "sensor_instance": "phec-0/ec",
+      "unit": "mS/cm",
+      "value_type": "decimal, 5 fractional digits (uS/cm x 0.001; K = 0.1 keeps 0.01 uS/cm)",
+      "display_name": {
+        "fr": "Conductivité (EC)",
+        "en": "Electrical conductivity (EC)"
+      },
+      "value_field": "value",
+      "valid_field": "valid",
+      "quality_field": "quality",
+      "reason_field": "reason",
+      "observation_time_field": "time.mono_start_us (controller receipt of the frame)",
+      "age_field": "age_ms",
+      "identity_fields": "node_id, boot_id, acquisition.sample_sequence",
+      "raw_fields": {
+        "raw": {
+          "unit": "register word",
+          "meaning": "register 0x0001 x the confirmed electrode scale (0.01 or 1 uS/cm per count)"
+        },
+        "decoded_value": {
+          "unit": "mS/cm",
+          "meaning": "decoded regardless of validity; diagnostic only"
+        }
+      },
+      "interface": "PHEC five-in-one instrument, RS-485 Modbus RTU FC03 0x0000-0x0004, one transaction per frame",
+      "controller_value_field": "control_value",
+      "gate_field": "gate",
+      "uscm_field": "us_cm",
+      "compensation_field": "compensation",
+      "aggregation": "never combine values decoded under different electrode profiles",
+      "unprofiled_representation": "without a confirmed electrode profile: value and decoded_value null, quality electrode_profile_unconfirmed; the raw word is kept; never zero",
+      "charting": "as ph; EC is sensor-reported with an undocumented temperature basis: never label it EC25"
+    },
+    {
+      "key": "temperature_c",
+      "json_path": "measurements.temperature_c",
+      "sensor_instance": "phec-0/temperature",
+      "unit": "degC",
+      "value_type": "decimal, 2 fractional digits (instrument resolution 0.1)",
+      "display_name": {
+        "fr": "Température",
+        "en": "Temperature"
+      },
+      "value_field": "value",
+      "valid_field": "valid",
+      "quality_field": "quality",
+      "reason_field": "reason",
+      "observation_time_field": "time.mono_start_us (controller receipt of the frame)",
+      "age_field": "age_ms",
+      "identity_fields": "node_id, boot_id, acquisition.sample_sequence",
+      "raw_fields": {
+        "raw": {
+          "unit": "register word",
+          "meaning": "register 0x0002, signed two's complement / 10"
+        },
+        "decoded_value": {
+          "unit": "degC",
+          "meaning": "decoded regardless of validity; diagnostic only"
+        }
+      },
+      "interface": "PHEC five-in-one instrument, RS-485 Modbus RTU FC03 0x0000-0x0004, one transaction per frame",
+      "aggregation": "aggregate valid values only",
+      "charting": "its own scale; outside 0-60 degC the value is null with reason outside_operating_range"
+    },
+    {
+      "key": "tds_ppm",
+      "json_path": "measurements.tds_ppm",
+      "sensor_instance": "phec-0/tds",
+      "unit": "ppm",
+      "value_type": "decimal, 2 fractional digits",
+      "display_name": {
+        "fr": "TDS",
+        "en": "Total dissolved solids"
+      },
+      "value_field": "value",
+      "valid_field": "valid",
+      "quality_field": "quality",
+      "reason_field": "reason",
+      "observation_time_field": "time.mono_start_us (controller receipt of the frame)",
+      "age_field": "age_ms",
+      "identity_fields": "node_id, boot_id, acquisition.sample_sequence",
+      "raw_fields": {
+        "raw": {
+          "unit": "register word",
+          "meaning": "register 0x0003 x the confirmed electrode scale"
+        },
+        "decoded_value": {
+          "unit": "ppm",
+          "meaning": "decoded regardless of validity; diagnostic only"
+        }
+      },
+      "interface": "PHEC five-in-one instrument, RS-485 Modbus RTU FC03 0x0000-0x0004, one transaction per frame",
+      "aggregation": "monitoring only: read from the instrument, never recomputed from EC",
+      "charting": "its own scale"
+    },
+    {
+      "key": "salinity_ppm",
+      "json_path": "measurements.salinity_ppm",
+      "sensor_instance": "phec-0/salinity",
+      "unit": "ppm",
+      "value_type": "decimal, 2 fractional digits",
+      "display_name": {
+        "fr": "Salinité",
+        "en": "Salinity"
+      },
+      "value_field": "value",
+      "valid_field": "valid",
+      "quality_field": "quality",
+      "reason_field": "reason",
+      "observation_time_field": "time.mono_start_us (controller receipt of the frame)",
+      "age_field": "age_ms",
+      "identity_fields": "node_id, boot_id, acquisition.sample_sequence",
+      "raw_fields": {
+        "raw": {
+          "unit": "register word",
+          "meaning": "register 0x0004 x the confirmed electrode scale"
+        },
+        "decoded_value": {
+          "unit": "ppm",
+          "meaning": "decoded regardless of validity; diagnostic only"
+        }
+      },
+      "interface": "PHEC five-in-one instrument, RS-485 Modbus RTU FC03 0x0000-0x0004, one transaction per frame",
+      "aggregation": "monitoring only: read from the instrument",
+      "charting": "its own scale"
+    }
+  ],
+  "actuators": [
+    {
+      "instance": "pump-1",
+      "type": "peristaltic_dosing_pump",
+      "gpio": 4,
+      "connected": true,
+      "commanded_field": "actuators.pump-1.commanded_on",
+      "feedback": null,
+      "role": "configuration: additions_estimated.pump-1.role in samples, role_at_action in action events; the bottle it draws from is inventory.bottles[].pump"
+    },
+    {
+      "instance": "pump-2",
+      "type": "peristaltic_dosing_pump",
+      "gpio": 2,
+      "connected": true,
+      "commanded_field": "actuators.pump-2.commanded_on",
+      "feedback": null,
+      "role": "configuration: additions_estimated.pump-2.role in samples, role_at_action in action events; the bottle it draws from is inventory.bottles[].pump"
+    },
+    {
+      "instance": "pump-3",
+      "type": "peristaltic_dosing_pump",
+      "gpio": 15,
+      "connected": true,
+      "commanded_field": "actuators.pump-3.commanded_on",
+      "feedback": null,
+      "role": "configuration: additions_estimated.pump-3.role in samples, role_at_action in action events; the bottle it draws from is inventory.bottles[].pump"
+    },
+    {
+      "instance": "pump-4",
+      "type": "peristaltic_dosing_pump",
+      "gpio": 16,
+      "connected": true,
+      "commanded_field": "actuators.pump-4.commanded_on",
+      "feedback": null,
+      "role": "configuration: additions_estimated.pump-4.role in samples, role_at_action in action events; the bottle it draws from is inventory.bottles[].pump"
+    },
+    {
+      "instance": "circulation-0",
+      "type": "circulation_pump_relay",
+      "gpio": 25,
+      "connected": true,
+      "commanded_field": "actuators.circulation-0.commanded_on",
+      "reason_field": "reason",
+      "feedback": null
+    },
+    {
+      "instance": "light-1",
+      "type": "light_relay",
+      "gpio": 26,
+      "connected": true,
+      "commanded_field": "actuators.light-1.commanded_on",
+      "feedback": null
+    },
+    {
+      "instance": "light-2",
+      "type": "light_relay",
+      "gpio": 27,
+      "connected": true,
+      "commanded_field": "actuators.light-2.commanded_on",
+      "feedback": null
+    },
+    {
+      "instance": "spare-mosfet-0",
+      "type": "unused_mosfet_output",
+      "gpio": 17,
+      "connected": false,
+      "commanded_field": "actuators.spare-mosfet-0.commanded_on",
+      "feedback": null,
+      "note": "no load connected; not an EC switch and never a bottle channel; switched only in manual mode"
+    }
+  ],
+  "record_kinds": {
+    "sample": {
+      "category": "sample",
+      "description": "One record per publication period, built from the newest PHEC frame (five channels of one Modbus response) and published live. A period without a new cycle, without a broker connection or without a timely publication produces no record; values are never refreshed from a cache and nothing is sent later.",
+      "max_bytes": 7680,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"sample\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32?",
+        "revisions": "ref:revisions?",
+        "sensor": "const:\"hydroponics-system\"",
+        "sensor_instance": "const:\"reservoir-0\"",
+        "batch_id": "id?",
+        "time": "ref:sample_time",
+        "acquisition": "ref:acquisition",
+        "measurements": "ref:measurements",
+        "control": "ref:sample_control",
+        "water": "ref:water?",
+        "additions_estimated": "ref:additions_estimated?",
+        "actuators": "ref:actuators",
+        "inventory": "ref:inventory?",
+        "quality": "ref:sample_quality"
+      },
+      "rules": [
+        "sample_context",
+        "water_additions",
+        "measurement_freshness"
+      ]
+    },
+    "config_changed": {
+      "category": "system",
+      "description": "A configuration object revision, stored before it was applied; carries the redacted effective object.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"config_changed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "time": "ref:event_time",
+        "config_changed": "ref:body_config_changed"
+      },
+      "rules": []
+    },
+    "sensor_fault": {
+      "category": "engine",
+      "description": "Either a PHEC channel stayed unusable for the freshness limit (sensor_instance set, dosing_stopped false), or a fault gate stopped every dosing output of a running session or reservoir dose, ended the session (reason sensor_fault) and latched until acknowledged (dosing_stopped true; link_state and the two loop gates say why).",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"sensor_fault\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "sensor_fault": "ref:body_sensor_fault"
+      },
+      "rules": []
+    },
+    "sensor_recovered": {
+      "category": "engine",
+      "description": "A faulted channel produced fresh valid acquisitions again; decision windows are rebuilt.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"sensor_recovered\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "sensor_recovered": "ref:body_sensor_recovered"
+      },
+      "rules": []
+    },
+    "ota_started": {
+      "category": "system",
+      "description": "An OTA update started after every output was commanded OFF and control state was committed.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"ota_started\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "time": "ref:event_time",
+        "ota_started": "ref:body_ota_started"
+      },
+      "rules": []
+    },
+    "ota_failed": {
+      "category": "system",
+      "description": "An OTA update failed; the node keeps its current image and an interrupted dose stays in review.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"ota_failed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "time": "ref:event_time",
+        "ota_failed": "ref:body_ota_failed"
+      },
+      "rules": []
+    },
+    "batch_created": {
+      "category": "engine",
+      "description": "Operator created a batch; persisted before any action.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"batch_created\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "batch_created": "ref:body_batch_created"
+      },
+      "rules": []
+    },
+    "batch_ended": {
+      "category": "engine",
+      "description": "Batch ended, with totals.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"batch_ended\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "batch_ended": "ref:body_batch_ended"
+      },
+      "rules": []
+    },
+    "baseline_complete": {
+      "category": "engine",
+      "description": "Stable fresh-water baseline accepted.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"baseline_complete\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "baseline_complete": "ref:body_baseline_complete"
+      },
+      "rules": []
+    },
+    "startup_complete": {
+      "category": "engine",
+      "description": "Startup recipe recorded complete; it is never repeated.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"startup_complete\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "startup_complete": "ref:body_startup_complete"
+      },
+      "rules": []
+    },
+    "mode_changed": {
+      "category": "engine",
+      "description": "Control strategy changed by an explicit, logged configuration change.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"mode_changed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "mode_changed": "ref:body_mode_changed"
+      },
+      "rules": []
+    },
+    "action_intent": {
+      "category": "engine",
+      "description": "Dose intent persisted before the pump is commanded ON; budget reserved and the bottle's run marker saved.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"action_intent\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "action_intent": "ref:body_action_intent"
+      },
+      "rules": []
+    },
+    "action_started": {
+      "category": "engine",
+      "description": "The output arbiter confirmed the pump was commanded ON.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"action_started\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "action_started": "ref:body_action_started"
+      },
+      "rules": []
+    },
+    "action_ended": {
+      "category": "engine",
+      "description": "Pump commanded OFF: completed or interrupted, with measured ON time and the estimate; the bottle's consumption is saved with this outcome.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"action_ended\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "action_ended": "ref:body_action_ended"
+      },
+      "rules": []
+    },
+    "action_refused": {
+      "category": "engine",
+      "description": "A dose was refused before ON (limits, bottle policy, ledger, output arbiter).",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"action_refused\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "action_refused": "ref:body_action_refused"
+      },
+      "rules": []
+    },
+    "action_reconciled": {
+      "category": "engine",
+      "description": "Operator reconciled an uncertain action with an estimate.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"action_reconciled\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "action_reconciled": "ref:body_action_reconciled"
+      },
+      "rules": []
+    },
+    "hold_entered": {
+      "category": "engine",
+      "description": "Automatic control entered a hold.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"hold_entered\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "hold_entered": "ref:body_hold_entered"
+      },
+      "rules": []
+    },
+    "hold_cleared": {
+      "category": "engine",
+      "description": "A hold was cleared by an explicit operator decision.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"hold_cleared\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "hold_cleared": "ref:body_hold_cleared"
+      },
+      "rules": []
+    },
+    "paused": {
+      "category": "engine",
+      "description": "Automatic dosing paused (operator request, a finite manual action or manual mode).",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"paused\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "paused": "ref:body_paused"
+      },
+      "rules": []
+    },
+    "resumed": {
+      "category": "engine",
+      "description": "Automatic operation resumed; mixing, stability and interval windows restart.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"resumed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "resumed": "ref:body_resumed"
+      },
+      "rules": []
+    },
+    "recovery_hold": {
+      "category": "engine",
+      "description": "Reset with an active batch or an uncertain action: review required, nothing replayed.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"recovery_hold\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "recovery_hold": "ref:body_recovery_hold"
+      },
+      "rules": []
+    },
+    "alarm_raised": {
+      "category": "engine",
+      "description": "Alarm condition raised.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"alarm_raised\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "alarm_raised": "ref:body_alarm_raised"
+      },
+      "rules": []
+    },
+    "alarm_cleared": {
+      "category": "engine",
+      "description": "Alarm condition cleared (with hysteresis).",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"alarm_cleared\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "alarm_cleared": "ref:body_alarm_cleared"
+      },
+      "rules": []
+    },
+    "alarm_acknowledged": {
+      "category": "engine",
+      "description": "Operator acknowledged alarms; conditions and budgets are unchanged.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"alarm_acknowledged\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "alarm_acknowledged": "ref:body_alarm_acknowledged"
+      },
+      "rules": []
+    },
+    "budget_hold": {
+      "category": "engine",
+      "description": "An automatic addition was blocked by a dose limit, budget or bottle policy.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"budget_hold\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "budget_hold": "ref:body_budget_hold"
+      },
+      "rules": []
+    },
+    "circulation_loss": {
+      "category": "engine",
+      "description": "Circulation was not commanded while required.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"circulation_loss\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "circulation_loss": "ref:body_circulation_loss"
+      },
+      "rules": []
+    },
+    "water_top_up": {
+      "category": "engine",
+      "description": "Operator recorded a water top-up; mixing gates restart, startup does not.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"water_top_up\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "water_top_up": "ref:body_water_top_up"
+      },
+      "rules": []
+    },
+    "volume_confirmed": {
+      "category": "engine",
+      "description": "Operator confirmed the effective volume.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"volume_confirmed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "volume_confirmed": "ref:body_volume_confirmed"
+      },
+      "rules": []
+    },
+    "solution_replaced": {
+      "category": "engine",
+      "description": "Operator recorded a solution replacement.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"solution_replaced\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "solution_replaced": "ref:body_solution_replaced"
+      },
+      "rules": []
+    },
+    "schedule_skipped": {
+      "category": "engine",
+      "description": "A scheduled feeding was skipped; missed feedings are never caught up.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"schedule_skipped\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "schedule_skipped": "ref:body_schedule_skipped"
+      },
+      "rules": []
+    },
+    "response_check": {
+      "category": "engine",
+      "description": "Measured response after a correction compared with the configured minimum.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"response_check\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "response_check": "ref:body_response_check"
+      },
+      "rules": []
+    },
+    "storage_fault": {
+      "category": "system",
+      "description": "A persistent storage operation failed (configuration or control storage).",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"storage_fault\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "time": "ref:event_time",
+        "storage_fault": "ref:body_storage_fault"
+      },
+      "rules": []
+    },
+    "operator_stop": {
+      "category": "engine",
+      "description": "Operator stop: the dosing pumps (ARRÊT DOSAGE) or all eight outputs (TOUT ARRÊTER) commanded OFF.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"operator_stop\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "operator_stop": "ref:body_operator_stop"
+      },
+      "rules": []
+    },
+    "runtime_counter_reset": {
+      "category": "engine",
+      "description": "Displayed ON-time counters were reset; dose budgets and bottles are unaffected.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"runtime_counter_reset\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "runtime_counter_reset": "ref:body_runtime_counter_reset"
+      },
+      "rules": []
+    },
+    "manual_mode_entered": {
+      "category": "engine",
+      "description": "RETIRED in revision 3 and never emitted again. Kept so an archive written by an earlier firmware still decodes: the operator had taken manual ownership of the outputs.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"manual_mode_entered\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "manual_mode_entered": "ref:body_manual_mode_entered"
+      },
+      "rules": []
+    },
+    "manual_mode_exited": {
+      "category": "engine",
+      "description": "RETIRED in revision 3 and never emitted again. Kept so an earlier archive still decodes: manual ownership ended, every output OFF.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"manual_mode_exited\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "manual_mode_exited": "ref:body_manual_mode_exited"
+      },
+      "rules": []
+    },
+    "manual_output_changed": {
+      "category": "engine",
+      "description": "RETIRED in revision 3 and never emitted again. Kept so an earlier archive still decodes: one latched output was switched by the operator.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"manual_output_changed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "manual_output_changed": "ref:body_manual_output_changed"
+      },
+      "rules": []
+    },
+    "all_outputs_off": {
+      "category": "engine",
+      "description": "TOUT ARRÊTER: all eight outputs commanded OFF, pending requests invalidated, schedules suspended.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"all_outputs_off\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "all_outputs_off": "ref:body_all_outputs_off"
+      },
+      "rules": []
+    },
+    "schedules_suspended": {
+      "category": "engine",
+      "description": "Circulation and light schedules stopped writing their outputs.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"schedules_suspended\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "schedules_suspended": "ref:body_schedules_suspended"
+      },
+      "rules": []
+    },
+    "schedules_resumed": {
+      "category": "engine",
+      "description": "Circulation and light schedules write their outputs again after an explicit resume.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"schedules_resumed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "schedules_resumed": "ref:body_schedules_resumed"
+      },
+      "rules": []
+    },
+    "inventory_changed": {
+      "category": "engine",
+      "description": "An operator edit of one bottle slot (configure, refill, replace, correct), or a migrated capacity.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"inventory_changed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "inventory_changed": "ref:body_inventory_changed"
+      },
+      "rules": []
+    },
+    "inventory_uncertain": {
+      "category": "engine",
+      "description": "A bottle's estimate became uncertain, for example a run cut by a reset: the last saved estimate is kept, never presented as exact.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"inventory_uncertain\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "inventory_uncertain": "ref:body_inventory_uncertain"
+      },
+      "rules": []
+    },
+    "bottle_level_changed": {
+      "category": "engine",
+      "description": "A bottle crossed into a different level state (ok, low, empty or unknown). Emitted once per transition, computed on the controller from the same quantity and threshold the interface shows; every sample also carries the current state.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"bottle_level_changed\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "bottle_level_changed": "ref:body_bottle_level_changed"
+      },
+      "rules": []
+    },
+    "ec_phase_advanced": {
+      "category": "engine",
+      "description": "The EC recipe entered the next phase: its duration elapsed in grow-session calendar time. After the last phase the final target is maintained, never restarted.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"ec_phase_advanced\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "ec_phase_advanced": "ref:body_ec_phase_advanced"
+      },
+      "rules": []
+    },
+    "loop_enabled": {
+      "category": "engine",
+      "description": "The operator enabled or disabled a regulation loop. The two loops are independent: the other loop and the grow session are untouched.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"loop_enabled\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "loop_enabled": "ref:body_loop_enabled"
+      },
+      "rules": []
+    },
+    "light_override": {
+      "category": "engine",
+      "description": "A light's override was set or released. An override HOLDS until that light's own schedule is applied again: no boundary, phase change, dosing Start/Stop, reconnection or reboot clears it, and there is no expiry time.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"light_override\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "light_override": "ref:body_light_override"
+      },
+      "rules": []
+    },
+    "circulation_set": {
+      "category": "engine",
+      "description": "The operator selected the circulation output ON or OFF. No dosing decision switches it.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"circulation_set\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "circulation_set": "ref:body_circulation_set"
+      },
+      "rules": []
+    },
+    "sensor_maintenance": {
+      "category": "engine",
+      "description": "The PHEC bus worker took the instrument for calibration, a communication change, discovery or a reporting test (maintenance_granted), or released it; dosing is refused while it is held.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"sensor_maintenance\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "sensor_maintenance": "ref:body_sensor_maintenance"
+      },
+      "rules": []
+    },
+    "sensor_fault_acknowledged": {
+      "category": "engine",
+      "description": "The operator cleared a latched sensor fault on a recovered sensor. Nothing starts: Départ remains the operator's next gesture.",
+      "max_bytes": 3072,
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"sensor_fault_acknowledged\"",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "record_seq": "u64s+",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "config_revision": "u32",
+        "batch_id": "id?",
+        "time": "ref:event_time",
+        "control": "ref:event_control",
+        "sensor_fault_acknowledged": "ref:body_sensor_fault_acknowledged"
+      },
+      "rules": []
+    }
+  },
+  "reserved_event_kinds": {
+    "kinds": [
+      "boot",
+      "time_anchor",
+      "data_gap",
+      "legacy_import"
+    ],
+    "note": "named by earlier firmware (telemetry journal records and the boot record); never published by the live_only profile"
+  },
+  "objects": {
+    "sample_time": {
+      "description": "Acquisition cycle of a sample: monotonic bounds in microseconds since boot, and the node's UTC estimate of the cycle start when its clock was valid at creation.",
+      "fields": {
+        "mono_start_us": "u64s",
+        "mono_end_us": "u64s",
+        "mono_mid_us": "u64s",
+        "utc_ms": "i64?",
+        "time_valid": "bool",
+        "quality": "enum:time_quality",
+        "source": "text?",
+        "sync_age_ms": "u32?",
+        "uncertainty_ms": "u32?"
+      },
+      "rules": [
+        "time_validity",
+        "mono_ordering"
+      ]
+    },
+    "event_time": {
+      "description": "When an event happened on this boot's monotonic clock, with the UTC estimate at creation.",
+      "fields": {
+        "mono_us": "u64s",
+        "utc_ms": "i64?",
+        "time_valid": "bool",
+        "quality": "enum:time_quality",
+        "source": "text?",
+        "sync_age_ms": "u32?",
+        "uncertainty_ms": "u32?"
+      },
+      "rules": [
+        "time_validity"
+      ]
+    },
+    "revisions": {
+      "description": "Configuration object revisions in effect when the record was created.",
+      "fields": {
+        "profile": "u16",
+        "recipe": "u16",
+        "installation": "u16",
+        "calibration": "u16",
+        "timing": "u16",
+        "schedule": "u16",
+        "control": "u16",
+        "sensor": "u16",
+        "sensor_calibration": "u16"
+      }
+    },
+    "acquisition": {
+      "description": "The PHEC frame a sample carries: its source, identity (deduplicate on node_id, boot_id and sample_sequence), link and measurement state, the electrode profile that decoded it and its five raw register words.",
+      "fields": {
+        "source": "enum:measurement_source",
+        "period_ms": "u32?",
+        "publication_period_ms": "u32?",
+        "max_input_age_ms": "u32?",
+        "method": "const:\"modbus_rtu_fc03_five_registers\"",
+        "sample_sequence": "u64s+?",
+        "link_state": "enum:link_state",
+        "measurement_state": "enum:measurement_state",
+        "electrode_profile": "enum:electrode_profile?",
+        "raw_registers": "arr:u16?"
+      }
+    },
+    "measurement_ph": {
+      "description": "pH (phec-0/ph): register 0x0000 / 100. control_value is the controller's median.",
+      "fields": {
+        "value": "num?",
+        "unit": "const:\"pH\"",
+        "valid": "bool",
+        "quality": "enum:channel_quality",
+        "reason": "enum:channel_quality?",
+        "sensor_instance": "const:\"phec-0/ph\"",
+        "age_ms": "u32?",
+        "decoded_value": "num?",
+        "raw": "u16?",
+        "control_value": "num?",
+        "gate": "enum:sensor_gate"
+      },
+      "rules": [
+        "measurement_quality"
+      ]
+    },
+    "measurement_ec_ms_cm": {
+      "description": "EC (phec-0/ec) in mS/cm: register 0x0001 x the confirmed electrode scale. Compensation is sensor-reported with an undocumented basis: never relabelled EC25.",
+      "fields": {
+        "value": "num?",
+        "unit": "const:\"mS/cm\"",
+        "valid": "bool",
+        "quality": "enum:channel_quality",
+        "reason": "enum:channel_quality?",
+        "sensor_instance": "const:\"phec-0/ec\"",
+        "age_ms": "u32?",
+        "decoded_value": "num?",
+        "raw": "u16?",
+        "control_value": "num?",
+        "gate": "enum:sensor_gate",
+        "us_cm": "num?",
+        "compensation": "const:\"sensor_reported_not_documented\""
+      },
+      "rules": [
+        "measurement_quality"
+      ]
+    },
+    "measurement_temperature_c": {
+      "description": "Solution temperature (phec-0/temperature): register 0x0002, signed / 10. Outside 0-60 degC it is decoded but not usable.",
+      "fields": {
+        "value": "num?",
+        "unit": "const:\"degC\"",
+        "valid": "bool",
+        "quality": "enum:channel_quality",
+        "reason": "enum:channel_quality?",
+        "sensor_instance": "const:\"phec-0/temperature\"",
+        "age_ms": "u32?",
+        "decoded_value": "num?",
+        "raw": "u16?"
+      },
+      "rules": [
+        "measurement_quality"
+      ]
+    },
+    "measurement_tds_ppm": {
+      "description": "TDS (phec-0/tds): register 0x0003 x the electrode scale, read from the instrument.",
+      "fields": {
+        "value": "num?",
+        "unit": "const:\"ppm\"",
+        "valid": "bool",
+        "quality": "enum:channel_quality",
+        "reason": "enum:channel_quality?",
+        "sensor_instance": "const:\"phec-0/tds\"",
+        "age_ms": "u32?",
+        "decoded_value": "num?",
+        "raw": "u16?"
+      },
+      "rules": [
+        "measurement_quality"
+      ]
+    },
+    "measurement_salinity_ppm": {
+      "description": "Salinity (phec-0/salinity): register 0x0004 x the electrode scale.",
+      "fields": {
+        "value": "num?",
+        "unit": "const:\"ppm\"",
+        "valid": "bool",
+        "quality": "enum:channel_quality",
+        "reason": "enum:channel_quality?",
+        "sensor_instance": "const:\"phec-0/salinity\"",
+        "age_ms": "u32?",
+        "decoded_value": "num?",
+        "raw": "u16?"
+      },
+      "rules": [
+        "measurement_quality"
+      ]
+    },
+    "measurements": {
+      "description": "The five channels of ONE coherent PHEC bus read (not a guarantee of simultaneous physical sampling).",
+      "fields": {
+        "ph": "ref:measurement_ph",
+        "ec_ms_cm": "ref:measurement_ec_ms_cm",
+        "temperature_c": "ref:measurement_temperature_c",
+        "tds_ppm": "ref:measurement_tds_ppm",
+        "salinity_ppm": "ref:measurement_salinity_ppm"
+      }
+    },
+    "targets": {
+      "description": "Targets and working bands in effect when the record was created (EC null when disabled).",
+      "fields": {
+        "ph_target": "num",
+        "ph_band_low": "num",
+        "ph_band_high": "num",
+        "ec_target_ms_cm": "num?",
+        "ec_band_low_ms_cm": "num?",
+        "ec_band_high_ms_cm": "num?"
+      }
+    },
+    "sample_control": {
+      "description": "Controller and output-ownership state at the end of the cycle.",
+      "fields": {
+        "mode": "enum:control_mode",
+        "phase": "enum:phase",
+        "action_state": "enum:action_state",
+        "hold_reason": "enum:hold_reason?",
+        "inhibitions": "arr:enum:inhibition",
+        "alarms": "arr:enum:alarm",
+        "mix_remaining_s": "u32?",
+        "cooldown_remaining_s": "u32?",
+        "next_decision_s": "u32?",
+        "active_action_id": "u64s+?",
+        "targets": "ref:targets?",
+        "output_owner": "enum:output_owner?",
+        "output_generation": "u32?",
+        "schedules_suspended": "bool?",
+        "ec_loop_enabled": "bool?",
+        "ph_loop_enabled": "bool?"
+      },
+      "rules": [
+        "sample_live_state"
+      ]
+    },
+    "water": {
+      "description": "Operator-entered effective volume (an estimate: no level sensor).",
+      "fields": {
+        "volume_l": "num+",
+        "basis": "enum:volume_basis",
+        "confirmation_age_s": "u32?",
+        "confirmation_expired": "bool",
+        "estimated": "const:true"
+      }
+    },
+    "pump_addition": {
+      "description": "Estimated batch additions through one pump; uncertain reservations are kept until reconciled.",
+      "fields": {
+        "role": "enum:pump_role?",
+        "estimated_ml": "num+",
+        "uncertain_reserved_ml": "num+"
+      }
+    },
+    "additions_estimated": {
+      "description": "Per physical pump instance; the role is the configuration at record time.",
+      "fields": {
+        "pump-1": "ref:pump_addition",
+        "pump-2": "ref:pump_addition",
+        "pump-3": "ref:pump_addition",
+        "pump-4": "ref:pump_addition"
+      }
+    },
+    "output": {
+      "description": "Commanded software output state; feedback does not exist on this hardware.",
+      "fields": {
+        "commanded_on": "bool",
+        "feedback": "null"
+      }
+    },
+    "circulation_output": {
+      "description": "Commanded circulation output and the reason for its state.",
+      "fields": {
+        "commanded_on": "bool",
+        "reason": "enum:circulation_reason",
+        "feedback": "null"
+      }
+    },
+    "spare_output": {
+      "description": "The unused MOSFET gate output on GPIO17: no load is connected. It is not an EC switch and never a bottle channel.",
+      "fields": {
+        "commanded_on": "bool",
+        "connected": "const:false",
+        "feedback": "null"
+      }
+    },
+    "actuators": {
+      "description": "All eight commanded outputs at the end of the cycle (not measured flow or light).",
+      "fields": {
+        "pump-1": "ref:output",
+        "pump-2": "ref:output",
+        "pump-3": "ref:output",
+        "pump-4": "ref:output",
+        "circulation-0": "ref:circulation_output",
+        "light-1": "ref:output",
+        "light-2": "ref:output",
+        "spare-mosfet-0": "ref:spare_output"
+      }
+    },
+    "bottle": {
+      "description": "One persistent container slot. remaining_ml is the present estimate (entered quantity minus commanded ON time x calibrated rate, including a manual run not yet saved); saved_remaining_ml is the value in control storage.",
+      "fields": {
+        "id": "enum:bottle_id",
+        "label": "text?",
+        "pump": "enum:pump_instance?",
+        "role": "enum:pump_role?",
+        "capacity_ml": "num+?",
+        "remaining_ml": "num+?",
+        "saved_remaining_ml": "num+?",
+        "basis": "enum:inventory_basis",
+        "uncertain": "bool",
+        "uncertainty": "arr:enum:inventory_uncertainty",
+        "low_ml": "num+?",
+        "low": "bool",
+        "empty": "bool",
+        "level_state": "enum:bottle_level",
+        "running": "enum:inventory_run?",
+        "revision": "u16",
+        "updated_utc_ms": "i64?"
+      },
+      "rules": [
+        "inventory_quantity"
+      ]
+    },
+    "inventory": {
+      "description": "Present state of the four bottle slots (not a transaction history).",
+      "fields": {
+        "revision": "u16",
+        "estimate_basis": "const:\"commanded_on_time_x_calibrated_rate_not_measured_flow\"",
+        "bottles": "arr:ref:bottle"
+      },
+      "rules": [
+        "inventory_slots"
+      ]
+    },
+    "sample_quality": {
+      "description": "Overall validity for the loops selected: every input those loops need is fresh and usable.",
+      "fields": {
+        "sample_valid": "bool",
+        "validity_basis": "const:\"required_inputs_for_selected_loops\"",
+        "errors": "arr:enum:sample_error"
+      }
+    },
+    "event_control": {
+      "description": "Controller context of an engine or output event.",
+      "fields": {
+        "mode": "enum:control_mode",
+        "phase": "enum:phase",
+        "prior_phase": "enum:phase",
+        "hold_reason": "enum:hold_reason?"
+      }
+    },
+    "availability": {
+      "description": "Retained /availability message (QoS 1); the broker publishes the last-will form on an unexpected disconnect.",
+      "fields": {
+        "schema_version": "const:1",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "state": "enum:availability_state",
+        "firmware_version": "text",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "delivery_mode": "const:\"live_only\"",
+        "simulated": "bool",
+        "uptime_s": "u32",
+        "reason": "const:\"last_will\""
+      },
+      "optional": [
+        "firmware_version",
+        "payload_schema",
+        "delivery_mode",
+        "simulated",
+        "uptime_s",
+        "reason"
+      ]
+    },
+    "meta_boot": {
+      "description": "Facts of the boot this /meta describes (the live-only profile has no boot record).",
+      "fields": {
+        "boot_sequence": "u16",
+        "reset_reason": "text?",
+        "control_storage_available": "bool",
+        "uncertain_actions_at_boot": "u8",
+        "bottles_uncertain_at_boot": "arr:enum:bottle_id",
+        "configuration_loaded_from_storage": "bool",
+        "outputs_at_boot": "const:\"all_off_schedules_evaluated_when_time_is_reliable\""
+      }
+    },
+    "meta_sensor": {
+      "description": "One channel of the PHEC instrument advertised in /meta.",
+      "fields": {
+        "instance": "enum:sensor_instance",
+        "measurement": "text",
+        "unit": "text",
+        "interface": "text",
+        "electrode_profile": "enum:electrode_profile",
+        "compensation": "const:\"sensor_reported_not_documented\"",
+        "instrument_label": "text?"
+      },
+      "optional": [
+        "electrode_profile",
+        "compensation"
+      ]
+    },
+    "meta_actuator": {
+      "description": "One output advertised in /meta.",
+      "fields": {
+        "instance": "enum:actuator_instance",
+        "type": "text",
+        "role": "enum:pump_role",
+        "gpio": "u8",
+        "connected": "bool",
+        "feedback": "null"
+      },
+      "optional": [
+        "role",
+        "gpio"
+      ]
+    },
+    "meta_delivery": {
+      "description": "The live-only delivery contract of this node.",
+      "fields": {
+        "mode": "const:\"live_only\"",
+        "records_qos": "const:0",
+        "records_retained": "const:false",
+        "application_ack": "const:false",
+        "node_backlog": "const:\"none\"",
+        "reconnect_replay": "const:false",
+        "sample_period_ms": "u32",
+        "samples": "const:\"fresh_acquisition_published_when_connected_else_discarded\"",
+        "events": "const:\"published_only_while_connected\"",
+        "collector_status_topic": "const:\"localt/v1/collector/status\"",
+        "collector_status_stale_ms": "u32"
+      }
+    },
+    "meta_capabilities": {
+      "description": "Capabilities advertised in /meta.",
+      "fields": {
+        "local_autonomous_control": "bool",
+        "independent_ec_ph_loops": "bool",
+        "ec_recipe_phases": "bool",
+        "operator_finite_doses": "bool",
+        "bottle_inventory": "bool",
+        "browser_session_graphs": "bool",
+        "node_history": "const:false",
+        "remote_commands": "const:false",
+        "ota": "bool",
+        "local_web_interface": "bool",
+        "max_record_bytes": "u32"
+      }
+    },
+    "meta_topics": {
+      "description": "Full topic names used by this node.",
+      "fields": {
+        "records": "text?",
+        "availability": "text?",
+        "meta": "text?",
+        "health": "text?",
+        "collector_status": "const:\"localt/v1/collector/status\""
+      }
+    },
+    "meta": {
+      "description": "Retained /meta message (QoS 1), republished on every connection. Current state, not history.",
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"meta\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "hostname": "text?",
+        "ip": "text?",
+        "machine_name": "text",
+        "location": "text?",
+        "firmware_version": "text",
+        "build_id": "text",
+        "simulated": "bool",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "delivery_mode": "const:\"live_only\"",
+        "config_format_version": "u16",
+        "ledger_format_version": "u16",
+        "config_revision": "u32",
+        "hardware_profile": "text?",
+        "partition_layout": "text?",
+        "sensor": "const:\"hydroponics-system\"",
+        "sensor_instance": "const:\"reservoir-0\"",
+        "control_mode": "enum:control_mode",
+        "uptime_s": "u32",
+        "boot": "ref:meta_boot?",
+        "sensor_instances": "arr:ref:meta_sensor",
+        "actuator_instances": "arr:ref:meta_actuator",
+        "delivery": "ref:meta_delivery",
+        "capabilities": "ref:meta_capabilities",
+        "topics": "ref:meta_topics"
+      },
+      "optional": [
+        "machine_name",
+        "location"
+      ],
+      "additional_fields": true
+    },
+    "health_state": {
+      "description": "Separate service states: Wi-Fi, broker, collector readiness, clock, control storage, OTA and output ownership.",
+      "fields": {
+        "wifi": "enum:wifi_state",
+        "broker": "enum:broker_state",
+        "collector": "enum:collector_readiness",
+        "clock": "enum:time_quality",
+        "control_storage_available": "bool",
+        "ota": "enum:ota_state",
+        "output_owner": "enum:output_owner",
+        "schedules_suspended": "bool"
+      }
+    },
+    "health_transport": {
+      "description": "Live transport counters since boot; a QoS 0 publication is not a confirmed delivery.",
+      "fields": {
+        "records_published_qos0_not_confirmed": "u32",
+        "records_discarded": "u32",
+        "events_published": "u32",
+        "events_discarded": "u32",
+        "publish_failures": "u32",
+        "broker_disconnects": "u32",
+        "collector_heartbeat_age_ms": "u32?"
+      }
+    },
+    "health_control": {
+      "description": "Controller summary.",
+      "fields": {
+        "mode": "enum:control_mode",
+        "phase": "enum:phase",
+        "action_state": "enum:action_state",
+        "hold_reason": "enum:hold_reason?",
+        "batch_id": "id?",
+        "inhibitions": "arr:enum:inhibition",
+        "alarms": "arr:enum:alarm",
+        "uncertain_actions": "u32",
+        "ec_loop_enabled": "bool",
+        "ph_loop_enabled": "bool"
+      }
+    },
+    "health_channel": {
+      "description": "Latest value of one channel on its control basis.",
+      "fields": {
+        "value": "num?",
+        "unit": "text",
+        "quality": "enum:channel_quality",
+        "valid": "bool",
+        "age_ms": "u32?"
+      }
+    },
+    "health_latest": {
+      "description": "Latest values.",
+      "fields": {
+        "ph": "ref:health_channel",
+        "ec_ms_cm": "ref:health_channel"
+      }
+    },
+    "health": {
+      "description": "/health message (QoS 0, not retained, every heartbeat or on a state change, at most every 5 s): current diagnostics, never archival data.",
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"health\"",
+        "node_id": "node_id",
+        "boot_id": "boot_id",
+        "payload_schema": "const:\"localt.hydroponics.v1\"",
+        "delivery_mode": "const:\"live_only\"",
+        "simulated": "bool",
+        "uptime_s": "u32",
+        "heap_free": "u32",
+        "heap_min": "u32",
+        "heap_largest_block": "u32",
+        "rssi_dbm": "i64",
+        "state": "ref:health_state",
+        "transport": "ref:health_transport",
+        "control": "ref:health_control",
+        "latest": "ref:health_latest"
+      },
+      "additional_fields": true
+    },
+    "collector_status": {
+      "description": "Readiness heartbeat published by the PC collector on localt/v1/collector/status (QoS 0, not retained), about every 5 s while the collector and its database are ready to store fresh records. Diagnostic only: not a command, not an acknowledgement, not a request for history.",
+      "fields": {
+        "schema_version": "const:1",
+        "kind": "const:\"collector_status\"",
+        "collector_id": "short_text",
+        "status": "enum:collector_status",
+        "database_ready": "bool",
+        "heartbeat_seq": "u64s",
+        "heartbeat_period_ms": "period_ms",
+        "accepted_payload_schemas": "arr:text"
+      },
+      "optional": [
+        "database_ready",
+        "heartbeat_seq",
+        "heartbeat_period_ms",
+        "accepted_payload_schemas"
+      ],
+      "additional_fields": true
+    },
+    "body_config_changed": {
+      "description": "A configuration object revision, stored before it was applied; carries the redacted effective object.",
+      "fields": {
+        "object": "enum:config_object",
+        "object_revision": "u16",
+        "previous_object_revision": "u16",
+        "request_id": "id?",
+        "source": "text?",
+        "effective": "obj?",
+        "redaction": "const:\"secrets_never_included\""
+      },
+      "rules": [
+        "no_secrets"
+      ]
+    },
+    "body_sensor_fault": {
+      "description": "Either a PHEC channel stayed unusable for the freshness limit (sensor_instance set, dosing_stopped false), or a fault gate stopped every dosing output of a running session or reservoir dose, ended the session (reason sensor_fault) and latched until acknowledged (dosing_stopped true; link_state and the two loop gates say why).",
+      "fields": {
+        "sensor_instance": "enum:sensor_instance?",
+        "reason": "code?",
+        "dosing_stopped": "bool",
+        "link_state": "enum:link_state",
+        "ph_gate": "enum:sensor_gate",
+        "ec_gate": "enum:sensor_gate",
+        "interrupted_action_id": "u64s+?",
+        "unusable_for_ms": "u32?"
+      },
+      "optional": [
+        "link_state",
+        "ph_gate",
+        "ec_gate",
+        "interrupted_action_id",
+        "unusable_for_ms"
+      ],
+      "rules": [
+        "sensor_fault_variant"
+      ]
+    },
+    "body_sensor_recovered": {
+      "description": "A faulted channel produced fresh valid acquisitions again; decision windows are rebuilt.",
+      "fields": {
+        "sensor_instance": "enum:sensor_instance?",
+        "reason": "code?",
+        "dosing_stopped": "bool",
+        "outage_ms": "u32?"
+      }
+    },
+    "body_ota_started": {
+      "description": "An OTA update started after every output was commanded OFF and control state was committed.",
+      "fields": {
+        "outputs_off_before_write": "bool",
+        "interrupted_action_id": "u64s+?",
+        "detail": "text?"
+      }
+    },
+    "body_ota_failed": {
+      "description": "An OTA update failed; the node keeps its current image and an interrupted dose stays in review.",
+      "fields": {
+        "error_code": "i64",
+        "stage": "u8",
+        "bytes_written": "u32",
+        "detail": "text?"
+      }
+    },
+    "body_batch_created": {
+      "description": "Operator created a batch; persisted before any action.",
+      "fields": {
+        "request_id": "id?",
+        "volume_l": "num+",
+        "volume_basis": "enum:volume_basis",
+        "config_revision_at_creation": "i64",
+        "reason": "code?"
+      }
+    },
+    "body_batch_ended": {
+      "description": "Batch ended, with totals.",
+      "fields": {
+        "volume_l": "num+",
+        "ph_pulses": "u32",
+        "ec_increments": "i64",
+        "scheduled_feeds": "i64",
+        "uncertain_reserved_ml_total": "num+",
+        "reason": "code?"
+      }
+    },
+    "body_baseline_complete": {
+      "description": "Stable fresh-water baseline accepted.",
+      "fields": {
+        "ph": "num?",
+        "ec_ms_cm": "num?",
+        "reason": "code?"
+      }
+    },
+    "body_startup_complete": {
+      "description": "Startup recipe recorded complete; it is never repeated.",
+      "fields": {
+        "stages": "u32",
+        "startup_a_planned_ml": "num+",
+        "startup_b_planned_ml": "num+",
+        "reason": "code?"
+      }
+    },
+    "body_mode_changed": {
+      "description": "Control strategy changed by an explicit, logged configuration change.",
+      "fields": {
+        "from": "enum:control_mode",
+        "to": "enum:control_mode",
+        "reason": "code?"
+      }
+    },
+    "body_action_intent": {
+      "description": "Dose intent persisted before the pump is commanded ON; budget reserved and the bottle's run marker saved.",
+      "fields": {
+        "action_id": "u64s",
+        "op_id": "u64s+?",
+        "request_id": "id?",
+        "actuator_instance": "enum:pump_instance?",
+        "role_at_action": "enum:pump_role",
+        "action_kind": "enum:action_kind",
+        "outcome": "enum:action_outcome",
+        "startup_stage": "u8?",
+        "requested_ml": "num+?",
+        "commanded_runtime_ms": "u32?",
+        "elapsed_on_ms": "null",
+        "estimated_delivered_ml": "num+?",
+        "budget_reserved_ml": "num+?",
+        "into_reservoir": "bool",
+        "delivery_rate_ml_per_s": "num+?",
+        "measured_feedback": "null",
+        "delivery_basis": "const:\"software_timer_estimate_not_measured_flow\"",
+        "reason": "code?"
+      }
+    },
+    "body_action_started": {
+      "description": "The output arbiter confirmed the pump was commanded ON.",
+      "fields": {
+        "action_id": "u64s",
+        "op_id": "u64s+?",
+        "request_id": "id?",
+        "actuator_instance": "enum:pump_instance?",
+        "role_at_action": "enum:pump_role",
+        "action_kind": "enum:action_kind",
+        "outcome": "enum:action_outcome",
+        "startup_stage": "u8?",
+        "requested_ml": "num+?",
+        "commanded_runtime_ms": "u32?",
+        "elapsed_on_ms": "null",
+        "estimated_delivered_ml": "num+?",
+        "budget_reserved_ml": "null",
+        "into_reservoir": "null",
+        "delivery_rate_ml_per_s": "null",
+        "measured_feedback": "null",
+        "delivery_basis": "const:\"software_timer_estimate_not_measured_flow\"",
+        "reason": "code?"
+      }
+    },
+    "body_action_ended": {
+      "description": "Pump commanded OFF: completed or interrupted, with measured ON time and the estimate; the bottle's consumption is saved with this outcome.",
+      "fields": {
+        "action_id": "u64s",
+        "op_id": "u64s+?",
+        "request_id": "id?",
+        "actuator_instance": "enum:pump_instance?",
+        "role_at_action": "enum:pump_role",
+        "action_kind": "enum:action_kind",
+        "outcome": "enum:action_outcome",
+        "startup_stage": "u8?",
+        "requested_ml": "num+?",
+        "commanded_runtime_ms": "u32?",
+        "elapsed_on_ms": "u32?",
+        "estimated_delivered_ml": "num+?",
+        "budget_reserved_ml": "num+?",
+        "into_reservoir": "bool",
+        "delivery_rate_ml_per_s": "num+?",
+        "measured_feedback": "null",
+        "delivery_basis": "const:\"software_timer_estimate_not_measured_flow\"",
+        "reason": "code?"
+      }
+    },
+    "body_action_refused": {
+      "description": "A dose was refused before ON (limits, bottle policy, ledger, output arbiter).",
+      "fields": {
+        "action_id": "u64s",
+        "op_id": "u64s+?",
+        "request_id": "id?",
+        "actuator_instance": "enum:pump_instance?",
+        "role_at_action": "enum:pump_role",
+        "action_kind": "enum:action_kind",
+        "outcome": "enum:action_outcome",
+        "startup_stage": "u8?",
+        "requested_ml": "num+?",
+        "commanded_runtime_ms": "u32?",
+        "elapsed_on_ms": "null",
+        "estimated_delivered_ml": "num+?",
+        "budget_reserved_ml": "null",
+        "into_reservoir": "null",
+        "delivery_rate_ml_per_s": "null",
+        "measured_feedback": "null",
+        "delivery_basis": "const:\"software_timer_estimate_not_measured_flow\"",
+        "reason": "code?"
+      }
+    },
+    "body_action_reconciled": {
+      "description": "Operator reconciled an uncertain action with an estimate.",
+      "fields": {
+        "action_id": "u64s",
+        "op_id": "u64s+?",
+        "request_id": "id?",
+        "actuator_instance": "enum:pump_instance?",
+        "role_at_action": "enum:pump_role",
+        "action_kind": "enum:action_kind",
+        "outcome": "enum:action_outcome",
+        "startup_stage": "u8?",
+        "requested_ml": "num+?",
+        "commanded_runtime_ms": "null",
+        "elapsed_on_ms": "null",
+        "estimated_delivered_ml": "num+?",
+        "budget_reserved_ml": "null",
+        "into_reservoir": "null",
+        "delivery_rate_ml_per_s": "null",
+        "measured_feedback": "null",
+        "delivery_basis": "const:\"software_timer_estimate_not_measured_flow\"",
+        "reason": "code?"
+      }
+    },
+    "body_hold_entered": {
+      "description": "Automatic control entered a hold.",
+      "fields": {
+        "hold_reason_name": "enum:hold_reason_name",
+        "reason": "code?",
+        "request_id": "id?"
+      }
+    },
+    "body_hold_cleared": {
+      "description": "A hold was cleared by an explicit operator decision.",
+      "fields": {
+        "hold_reason_name": "enum:hold_reason_name",
+        "reason": "code?",
+        "request_id": "id?"
+      }
+    },
+    "body_paused": {
+      "description": "Automatic dosing paused (operator request, a finite manual action or manual mode).",
+      "fields": {
+        "hold_reason_name": "enum:hold_reason_name",
+        "reason": "code?",
+        "request_id": "id?"
+      }
+    },
+    "body_resumed": {
+      "description": "Automatic operation resumed; mixing, stability and interval windows restart.",
+      "fields": {
+        "hold_reason_name": "enum:hold_reason_name",
+        "reason": "code?",
+        "request_id": "id?"
+      }
+    },
+    "body_recovery_hold": {
+      "description": "Reset with an active batch or an uncertain action: review required, nothing replayed.",
+      "fields": {
+        "hold_reason_name": "enum:hold_reason_name",
+        "reason": "code?",
+        "request_id": "id?",
+        "uncertain_actions": "u32",
+        "uncertain_reserved_ml": "num+",
+        "last_uncertain_action_id": "u64s+?",
+        "policy": "const:\"no_replay_explicit_review_required\""
+      }
+    },
+    "body_alarm_raised": {
+      "description": "Alarm condition raised.",
+      "fields": {
+        "alarm": "enum:alarm",
+        "sensor_instance": "enum:sensor_instance?",
+        "value": "num?"
+      }
+    },
+    "body_alarm_cleared": {
+      "description": "Alarm condition cleared (with hysteresis).",
+      "fields": {
+        "alarm": "enum:alarm",
+        "sensor_instance": "enum:sensor_instance?",
+        "value": "num?"
+      }
+    },
+    "body_alarm_acknowledged": {
+      "description": "Operator acknowledged alarms; conditions and budgets are unchanged.",
+      "fields": {
+        "alarms": "arr:enum:alarm",
+        "request_id": "id?"
+      }
+    },
+    "body_budget_hold": {
+      "description": "An automatic addition was blocked by a dose limit, budget or bottle policy.",
+      "fields": {
+        "check": "code"
+      }
+    },
+    "body_circulation_loss": {
+      "description": "Circulation was not commanded while required.",
+      "fields": {
+        "reason": "code?"
+      }
+    },
+    "body_water_top_up": {
+      "description": "Operator recorded a water top-up; mixing gates restart, startup does not.",
+      "fields": {
+        "request_id": "id?",
+        "old_volume_l": "num+",
+        "new_volume_l": "num+",
+        "added_l": "num?",
+        "basis": "enum:volume_basis",
+        "volume_measurement": "const:\"operator_entered_estimate_no_level_sensor\""
+      }
+    },
+    "body_volume_confirmed": {
+      "description": "Operator confirmed the effective volume.",
+      "fields": {
+        "request_id": "id?",
+        "old_volume_l": "num+",
+        "new_volume_l": "num+",
+        "added_l": "num?",
+        "basis": "enum:volume_basis",
+        "volume_measurement": "const:\"operator_entered_estimate_no_level_sensor\""
+      }
+    },
+    "body_solution_replaced": {
+      "description": "Operator recorded a solution replacement.",
+      "fields": {
+        "request_id": "id?",
+        "old_volume_l": "num+",
+        "new_volume_l": "num+",
+        "added_l": "num?",
+        "basis": "enum:volume_basis",
+        "volume_measurement": "const:\"operator_entered_estimate_no_level_sensor\""
+      }
+    },
+    "body_schedule_skipped": {
+      "description": "A scheduled feeding was skipped; missed feedings are never caught up.",
+      "fields": {
+        "reason": "code",
+        "occurrence_local_minute_index": "u32?",
+        "policy": "const:\"missed_feedings_never_caught_up\""
+      }
+    },
+    "body_response_check": {
+      "description": "Measured response after a correction compared with the configured minimum.",
+      "fields": {
+        "sensor_instance": "enum:sensor_instance",
+        "direction": "enum:response_direction",
+        "before_stable_mean": "num?",
+        "after_stable_mean": "num?",
+        "minimum_response": "num?",
+        "result": "enum:response_result",
+        "consecutive_insufficient": "u32"
+      }
+    },
+    "body_storage_fault": {
+      "description": "A persistent storage operation failed (configuration or control storage).",
+      "fields": {
+        "store": "text?",
+        "operation": "text?",
+        "error_code": "i64",
+        "detail": "text?"
+      }
+    },
+    "body_operator_stop": {
+      "description": "Operator stop: the dosing pumps (ARRÊT DOSAGE) or all eight outputs (TOUT ARRÊTER) commanded OFF.",
+      "fields": {
+        "hold_reason_name": "enum:hold_reason_name",
+        "reason": "code?",
+        "request_id": "id?",
+        "scope": "enum:operator_stop_scope",
+        "action_id": "u64s+?"
+      }
+    },
+    "body_runtime_counter_reset": {
+      "description": "Displayed ON-time counters were reset; dose budgets and bottles are unaffected.",
+      "fields": {
+        "reason": "code?"
+      }
+    },
+    "body_manual_mode_entered": {
+      "description": "RETIRED in revision 3 and never emitted again. Kept so an archive written by an earlier firmware still decodes: the operator had taken manual ownership of the outputs.",
+      "fields": {
+        "previous_mode": "enum:control_mode",
+        "batch_paused": "bool",
+        "interrupted_action_id": "u64s+?",
+        "outputs": "const:\"all_commanded_off_before_manual_ownership\"",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_manual_mode_exited": {
+      "description": "RETIRED in revision 3 and never emitted again. Kept so an earlier archive still decodes: manual ownership ended, every output OFF.",
+      "fields": {
+        "next_mode": "enum:control_mode",
+        "batch_review_required": "bool",
+        "schedules_suspended": "const:true",
+        "outputs": "const:\"all_commanded_off\"",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_manual_output_changed": {
+      "description": "RETIRED in revision 3 and never emitted again. Kept so an earlier archive still decodes: one latched output was switched by the operator.",
+      "fields": {
+        "actuator_instance": "enum:actuator_instance",
+        "commanded_on": "bool",
+        "output_generation": "u32",
+        "latched_on_ms": "u32?",
+        "measured_feedback": "null",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_all_outputs_off": {
+      "description": "TOUT ARRÊTER: all eight outputs commanded OFF, pending requests invalidated, schedules suspended.",
+      "fields": {
+        "scope": "const:\"all_eight_outputs\"",
+        "output_generation": "u32",
+        "schedules_suspended": "const:true",
+        "interrupted_action_id": "u64s+?",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_schedules_suspended": {
+      "description": "Circulation and light schedules stopped writing their outputs.",
+      "fields": {
+        "outputs": "const:\"circulation-0, light-1, light-2\"",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_schedules_resumed": {
+      "description": "Circulation and light schedules write their outputs again after an explicit resume.",
+      "fields": {
+        "outputs": "const:\"circulation-0, light-1, light-2\"",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_inventory_changed": {
+      "description": "An operator edit of one bottle slot (configure, refill, replace, correct), or a migrated capacity.",
+      "fields": {
+        "bottle": "enum:bottle_id",
+        "action": "enum:inventory_action",
+        "pump": "enum:pump_instance?",
+        "remaining_ml": "num+?",
+        "capacity_ml": "num+?",
+        "added_ml": "num+?",
+        "bottle_revision": "u32",
+        "uncertainty": "arr:enum:inventory_uncertainty",
+        "estimate_basis": "const:\"commanded_on_time_x_calibrated_rate_not_measured_flow\"",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_inventory_uncertain": {
+      "description": "A bottle's estimate became uncertain, for example a run cut by a reset: the last saved estimate is kept, never presented as exact.",
+      "fields": {
+        "bottle": "enum:bottle_id",
+        "pump": "enum:pump_instance?",
+        "remaining_ml": "num+?",
+        "uncertainty": "arr:enum:inventory_uncertainty",
+        "estimate_basis": "const:\"commanded_on_time_x_calibrated_rate_not_measured_flow\"",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_bottle_level_changed": {
+      "description": "A bottle crossed into a different level state (ok, low, empty or unknown). Emitted once per transition, computed on the controller from the same quantity and threshold the interface shows; every sample also carries the current state.",
+      "fields": {
+        "bottle": "enum:bottle_id",
+        "pump": "enum:pump_instance?",
+        "remaining_ml": "num+?",
+        "low_ml": "num+?",
+        "previous_state": "enum:bottle_level",
+        "state": "enum:bottle_level",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_ec_phase_advanced": {
+      "description": "The EC recipe entered the next phase: its duration elapsed in grow-session calendar time. After the last phase the final target is maintained, never restarted.",
+      "fields": {
+        "reason": "code?"
+      }
+    },
+    "body_loop_enabled": {
+      "description": "The operator enabled or disabled a regulation loop. The two loops are independent: the other loop and the grow session are untouched.",
+      "fields": {
+        "reason": "code?"
+      }
+    },
+    "body_light_override": {
+      "description": "A light's override was set or released. An override HOLDS until that light's own schedule is applied again: no boundary, phase change, dosing Start/Stop, reconnection or reboot clears it, and there is no expiry time.",
+      "fields": {
+        "reason": "code?"
+      }
+    },
+    "body_circulation_set": {
+      "description": "The operator selected the circulation output ON or OFF. No dosing decision switches it.",
+      "fields": {
+        "reason": "code?"
+      }
+    },
+    "body_sensor_maintenance": {
+      "description": "The PHEC bus worker took the instrument for calibration, a communication change, discovery or a reporting test (maintenance_granted), or released it; dosing is refused while it is held.",
+      "fields": {
+        "maintenance": "enum:maintenance_kind",
+        "request_id": "id?",
+        "reason": "code?"
+      }
+    },
+    "body_sensor_fault_acknowledged": {
+      "description": "The operator cleared a latched sensor fault on a recovered sensor. Nothing starts: Départ remains the operator's next gesture.",
+      "fields": {
+        "request_id": "id?",
+        "acknowledged_fault": "code?",
+        "effect": "const:\"latch_cleared_nothing_started\""
+      }
+    }
+  },
+  "enums": {
+    "channel_quality": [
+      "ok",
+      "not_acquired",
+      "disabled_in_configuration",
+      "uncalibrated",
+      "adc_clipped_high",
+      "adc_clipped_low",
+      "loop_current_low",
+      "loop_current_high",
+      "outside_measurable_range",
+      "implausible",
+      "acquisition_failed",
+      "stale",
+      "electrode_profile_unconfirmed",
+      "at_full_scale",
+      "outside_operating_range",
+      "maintenance_reading"
+    ],
+    "control_mode": [
+      "monitor",
+      "ph_ec_auto",
+      "ph_only_auto",
+      "ph_only_scheduled_nutrients",
+      "manual",
+      "loops"
+    ],
+    "phase": [
+      "uncommissioned",
+      "idle",
+      "baseline",
+      "startup_recipe",
+      "maintenance",
+      "paused",
+      "fault_hold",
+      "recovery_hold",
+      "ota_maintenance"
+    ],
+    "action_state": [
+      "ready",
+      "dosing",
+      "inter_stage_mix",
+      "final_mix",
+      "wait_stable",
+      "cooldown"
+    ],
+    "pump_role": [
+      "unassigned",
+      "nutrient_a",
+      "nutrient_b",
+      "ph_up",
+      "ph_down"
+    ],
+    "action_kind": [
+      "ph_correction",
+      "ec_increment_a",
+      "ec_increment_b",
+      "startup_a",
+      "startup_b",
+      "scheduled_feed_a",
+      "scheduled_feed_b",
+      "manual_addition",
+      "test_pulse",
+      "flow_calibration"
+    ],
+    "action_outcome": [
+      "intent",
+      "completed",
+      "interrupted",
+      "refused",
+      "reconciled",
+      "uncertain_after_reset"
+    ],
+    "stop_reason": [
+      "operator_stop",
+      "required_input_invalid_or_stale",
+      "circulation_not_commanded",
+      "hard_lockout",
+      "ota_maintenance",
+      "operator_pause",
+      "dose_ledger_failure",
+      "fault_hold",
+      "actuator_start_unconfirmed",
+      "manual_mode_entered",
+      "all_outputs_off",
+      "sensor_fault"
+    ],
+    "hold_reason": [
+      "dose_ledger_failure",
+      "ph_hard_lockout",
+      "ec_hard_lockout",
+      "sensor_fault",
+      "circulation_loss",
+      "settle_timeout",
+      "wrong_direction_response",
+      "correction_ineffective",
+      "reversal_review",
+      "startup_result_review",
+      "baseline_review",
+      "action_interrupted",
+      "operator_stop",
+      "dose_refused",
+      "bottle_estimated_empty",
+      "ota_interrupted_action",
+      "ec_high_solution_review",
+      "boot_recovery",
+      "schedule_review",
+      "manual_intervention_review"
+    ],
+    "inhibition": [
+      "not_commissioned",
+      "no_active_batch",
+      "monitor_mode",
+      "paused",
+      "fault_hold",
+      "recovery_hold",
+      "ota_maintenance",
+      "dose_ledger_unavailable",
+      "ph_input_unavailable",
+      "ec_input_unavailable",
+      "circulation_not_commanded",
+      "volume_confirmation_expired",
+      "mixing",
+      "waiting_for_stability",
+      "correction_interval",
+      "deviation_not_persistent",
+      "dose_budget",
+      "hard_lockout",
+      "ec_high_review",
+      "below_minimum_reliable_pulse",
+      "configuration_incomplete",
+      "action_in_progress",
+      "manual_operation",
+      "calendar_time_invalid",
+      "decision_interval",
+      "bottle_estimated_empty",
+      "within_working_band",
+      "input_window_filling",
+      "manual_mode",
+      "bottle_inventory_unknown",
+      "phase_timing_unknown",
+      "reservoir_volume_unknown"
+    ],
+    "alarm": [
+      "ph_warning_low",
+      "ph_warning_high",
+      "ph_hard_low",
+      "ph_hard_high",
+      "ec_warning_low",
+      "ec_warning_high",
+      "ec_hard_low",
+      "ec_hard_high",
+      "ph_sensor_fault",
+      "ec_sensor_fault",
+      "dose_ledger_fault",
+      "circulation_loss",
+      "settle_timeout",
+      "wrong_direction_response",
+      "correction_ineffective",
+      "volume_confirmation_due",
+      "bottle_estimated_low",
+      "uncertain_action_unreconciled",
+      "reversal_review",
+      "startup_review",
+      "bottle_inventory_uncertain"
+    ],
+    "time_quality": [
+      "synced",
+      "holdover",
+      "unsynced"
+    ],
+    "ec_basis": [
+      "ec25_assumed_temperature",
+      "ec_uncompensated"
+    ],
+    "volume_basis": [
+      "operator_entered",
+      "operator_measured",
+      "top_up_computed",
+      "level_sensor",
+      "none"
+    ],
+    "output_mode": [
+      "always_on",
+      "always_off",
+      "scheduled"
+    ],
+    "circulation_reason": [
+      "schedule_on",
+      "batch_mixing_lease",
+      "mode_always_on",
+      "mode_always_off",
+      "schedule_time_invalid",
+      "inhibited",
+      "manual_mode",
+      "schedules_suspended",
+      "maintenance",
+      "schedule_off"
+    ],
+    "sample_error": [
+      "ph_unavailable",
+      "ec_unavailable",
+      "ph_stale",
+      "ec_stale",
+      "acquisition_overrun",
+      "sensor_link_not_online",
+      "temperature_invalid"
+    ],
+    "output_owner": [
+      "manual",
+      "maintenance",
+      "automatic"
+    ],
+    "inventory_basis": [
+      "entered",
+      "estimated",
+      "unknown"
+    ],
+    "inventory_uncertainty": [
+      "reset_during_run",
+      "delivery_rate_unknown",
+      "consumption_exceeded_estimate",
+      "start_unconfirmed",
+      "migrated_without_remaining_quantity",
+      "persistence_failed"
+    ],
+    "bottle_level": [
+      "unknown",
+      "ok",
+      "low",
+      "empty"
+    ],
+    "inventory_run": [
+      "finite_action",
+      "manual_latch"
+    ],
+    "inventory_action": [
+      "configure",
+      "refill",
+      "replace",
+      "correct",
+      "refill_full"
+    ],
+    "inventory_gate": [
+      "warn_only",
+      "require_known",
+      "block_when_empty"
+    ],
+    "collector_readiness": [
+      "logging_disabled",
+      "ready",
+      "not_ready",
+      "no_recent_heartbeat",
+      "unknown"
+    ],
+    "dose_check": [
+      "ok",
+      "zero_amount",
+      "delivery_rate_unset",
+      "reliable_pulse_range_unset",
+      "below_minimum_reliable_pulse",
+      "above_maximum_pulse",
+      "above_hardware_runtime_ceiling",
+      "above_per_action_limit",
+      "hourly_budget_exhausted",
+      "daily_budget_exhausted",
+      "batch_budget_exhausted",
+      "bottle_estimated_empty",
+      "dose_limits_unset",
+      "ph_pulse_daily_limit",
+      "too_many_startup_stages",
+      "pump_role_unassigned",
+      "above_manual_runtime_limit",
+      "dose_ledger_capacity",
+      "feeding_daily_limit",
+      "bottle_inventory_unknown",
+      "below_minimum_per_dose",
+      "ratio_bounds_incompatible",
+      "post_dose_wait_not_elapsed"
+    ],
+    "operator_command": [
+      "create_batch",
+      "end_batch",
+      "pause",
+      "resume",
+      "stop",
+      "top_up",
+      "confirm_volume",
+      "manual_dose",
+      "acknowledge_alarms",
+      "reconcile_action",
+      "recovery_decision",
+      "arm_commissioning",
+      "disarm_commissioning",
+      "set_session_age",
+      "start",
+      "set_loops",
+      "acknowledge_sensor_fault",
+      "sensor_maintenance"
+    ],
+    "config_object": [
+      "profile",
+      "recipe",
+      "installation",
+      "calibration",
+      "timing",
+      "schedule",
+      "control",
+      "network",
+      "sensor",
+      "tanks"
+    ],
+    "commissioning_missing": [
+      "ph_calibration",
+      "ec_calibration",
+      "pump_role_nutrient_a",
+      "pump_role_nutrient_b",
+      "pump_role_ph_up_or_down",
+      "pump_delivery_rate",
+      "pump_reliable_pulse_range",
+      "pump_dose_limits",
+      "ph_pulse_volume",
+      "startup_quantities",
+      "nutrient_increment",
+      "feeding_schedule",
+      "ph_pulse_daily_limit",
+      "ec_input_disabled",
+      "ec_recipe",
+      "reservoir_volume",
+      "solution_tank_calibration",
+      "trigger_duration",
+      "post_dose_wait",
+      "phec_wiring_unconfirmed",
+      "ec_electrode_profile_unconfirmed",
+      "ec_target_outside_sensor_range"
+    ],
+    "wifi_state": [
+      "no_credentials",
+      "connecting",
+      "connected",
+      "disconnected",
+      "off"
+    ],
+    "broker_state": [
+      "logging_disabled",
+      "unconfigured",
+      "waiting_for_network",
+      "disconnected",
+      "connecting",
+      "connected",
+      "quiesced_for_maintenance"
+    ],
+    "ota_state": [
+      "ready",
+      "quiescing",
+      "writing",
+      "failed_ready",
+      "needs_credential"
+    ],
+    "link_state": [
+      "not_configured",
+      "connecting",
+      "online",
+      "degraded",
+      "offline"
+    ],
+    "measurement_state": [
+      "unconfigured",
+      "settling",
+      "valid",
+      "invalid",
+      "stale",
+      "calibrating",
+      "maintenance"
+    ],
+    "sensor_gate": [
+      "ready",
+      "wiring_unconfirmed",
+      "offline",
+      "degraded",
+      "settling",
+      "qualifying",
+      "stale",
+      "maintenance",
+      "reporting_unverified",
+      "electrode_profile_unconfirmed",
+      "channel_invalid",
+      "at_full_scale",
+      "temperature_invalid",
+      "write_outcome_unknown"
+    ],
+    "maintenance_kind": [
+      "calibration_ph",
+      "calibration_ec",
+      "communication",
+      "discovery",
+      "reporting_test",
+      "none"
+    ],
+    "hold_reason_name": [
+      "none",
+      "dose_ledger_failure",
+      "ph_hard_lockout",
+      "ec_hard_lockout",
+      "sensor_fault",
+      "circulation_loss",
+      "settle_timeout",
+      "wrong_direction_response",
+      "correction_ineffective",
+      "reversal_review",
+      "startup_result_review",
+      "baseline_review",
+      "action_interrupted",
+      "operator_stop",
+      "dose_refused",
+      "bottle_estimated_empty",
+      "ota_interrupted_action",
+      "ec_high_solution_review",
+      "boot_recovery",
+      "schedule_review",
+      "manual_intervention_review"
+    ],
+    "time_quality_valid": [
+      "synced",
+      "holdover"
+    ],
+    "event_kind": [
+      "config_changed",
+      "sensor_fault",
+      "sensor_recovered",
+      "ota_started",
+      "ota_failed",
+      "batch_created",
+      "batch_ended",
+      "baseline_complete",
+      "startup_complete",
+      "mode_changed",
+      "action_intent",
+      "action_started",
+      "action_ended",
+      "action_refused",
+      "action_reconciled",
+      "hold_entered",
+      "hold_cleared",
+      "paused",
+      "resumed",
+      "recovery_hold",
+      "alarm_raised",
+      "alarm_cleared",
+      "alarm_acknowledged",
+      "budget_hold",
+      "circulation_loss",
+      "water_top_up",
+      "volume_confirmed",
+      "solution_replaced",
+      "schedule_skipped",
+      "response_check",
+      "storage_fault",
+      "operator_stop",
+      "runtime_counter_reset",
+      "manual_mode_entered",
+      "manual_mode_exited",
+      "manual_output_changed",
+      "all_outputs_off",
+      "schedules_suspended",
+      "schedules_resumed",
+      "inventory_changed",
+      "inventory_uncertain",
+      "bottle_level_changed",
+      "ec_phase_advanced",
+      "loop_enabled",
+      "light_override",
+      "circulation_set",
+      "sensor_maintenance",
+      "sensor_fault_acknowledged"
+    ],
+    "record_kind": [
+      "sample",
+      "config_changed",
+      "sensor_fault",
+      "sensor_recovered",
+      "ota_started",
+      "ota_failed",
+      "batch_created",
+      "batch_ended",
+      "baseline_complete",
+      "startup_complete",
+      "mode_changed",
+      "action_intent",
+      "action_started",
+      "action_ended",
+      "action_refused",
+      "action_reconciled",
+      "hold_entered",
+      "hold_cleared",
+      "paused",
+      "resumed",
+      "recovery_hold",
+      "alarm_raised",
+      "alarm_cleared",
+      "alarm_acknowledged",
+      "budget_hold",
+      "circulation_loss",
+      "water_top_up",
+      "volume_confirmed",
+      "solution_replaced",
+      "schedule_skipped",
+      "response_check",
+      "storage_fault",
+      "operator_stop",
+      "runtime_counter_reset",
+      "manual_mode_entered",
+      "manual_mode_exited",
+      "manual_output_changed",
+      "all_outputs_off",
+      "schedules_suspended",
+      "schedules_resumed",
+      "inventory_changed",
+      "inventory_uncertain",
+      "bottle_level_changed",
+      "ec_phase_advanced",
+      "loop_enabled",
+      "light_override",
+      "circulation_set",
+      "sensor_maintenance",
+      "sensor_fault_acknowledged"
+    ],
+    "response_direction": [
+      "ph_up",
+      "ph_down",
+      "ec_increase"
+    ],
+    "response_result": [
+      "expected_direction",
+      "wrong_direction",
+      "insufficient_response",
+      "check_disabled_uncharacterized"
+    ],
+    "sensor_instance": [
+      "phec-0/ph",
+      "phec-0/ec",
+      "phec-0/temperature",
+      "phec-0/tds",
+      "phec-0/salinity"
+    ],
+    "electrode_profile": [
+      "unconfirmed",
+      "k0_1",
+      "k1",
+      "k10"
+    ],
+    "measurement_source": [
+      "phec_modbus_rtu",
+      "phec_simulated"
+    ],
+    "pump_instance": [
+      "pump-1",
+      "pump-2",
+      "pump-3",
+      "pump-4"
+    ],
+    "actuator_instance": [
+      "pump-1",
+      "pump-2",
+      "pump-3",
+      "pump-4",
+      "circulation-0",
+      "light-1",
+      "light-2",
+      "spare-mosfet-0"
+    ],
+    "bottle_id": [
+      "bottle-1",
+      "bottle-2",
+      "bottle-3",
+      "bottle-4"
+    ],
+    "operator_stop_scope": [
+      "all_outputs",
+      "dosing_pumps"
+    ],
+    "availability_state": [
+      "online",
+      "updating",
+      "offline"
+    ],
+    "collector_status": [
+      "ready",
+      "not_ready",
+      "stopping"
+    ]
+  },
+  "legacy_profiles": {
+    "analog_adc_v1": {
+      "profile": "analog_adc_v1",
+      "description": "Firmware revisions 1-6: pH 4-20 mA loop and analog EC on the ESP32 ADC (GPIO34 / GPIO32), trimmed mean of 64 samples. Values keep their original interpretation; they are never merged with PHEC values. EC is on the basis named in measurements.ec_ms_cm.basis.",
+      "discriminator": {
+        "path": "acquisition.method",
+        "value": "trimmed_mean_64_samples_drop_8_each_side"
+      },
+      "enums": {
+        "analog_sensor_instance": [
+          "ph-0",
+          "ec-0"
+        ],
+        "analog_channel_quality": [
+          "ok",
+          "not_acquired",
+          "disabled_in_configuration",
+          "uncalibrated",
+          "adc_clipped_high",
+          "adc_clipped_low",
+          "loop_current_low",
+          "loop_current_high",
+          "outside_measurable_range",
+          "implausible",
+          "acquisition_failed",
+          "stale",
+          "unknown"
+        ],
+        "adc_calibration_scheme": [
+          "efuse_vref",
+          "efuse_two_point",
+          "default_vref",
+          "efuse_two_point_fit",
+          "simulated",
+          "unknown"
+        ],
+        "adc_warning": [
+          "above_recommended_adc_range",
+          "below_recommended_adc_range"
+        ],
+        "analog_ec_basis": [
+          "ec_uncompensated",
+          "ec25_assumed_temperature"
+        ]
+      },
+      "objects": {
+        "analog_revisions": {
+          "description": "Configuration object revisions (revision 6: no sensor object).",
+          "fields": {
+            "profile": "u16",
+            "recipe": "u16",
+            "installation": "u16",
+            "calibration": "u16",
+            "timing": "u16",
+            "schedule": "u16",
+            "control": "u16"
+          }
+        },
+        "analog_adc_calibration": {
+          "description": "ADC voltage characterization scheme per channel.",
+          "fields": {
+            "ph": "enum:adc_calibration_scheme?",
+            "ec": "enum:adc_calibration_scheme?"
+          }
+        },
+        "analog_acquisition": {
+          "description": "Acquisition cadence, publication period and the ADC method.",
+          "fields": {
+            "period_ms": "u32?",
+            "publication_period_ms": "u32?",
+            "max_input_age_ms": "u32?",
+            "method": "const:\"trimmed_mean_64_samples_drop_8_each_side\"",
+            "adc_calibration": "ref:analog_adc_calibration"
+          }
+        },
+        "analog_measurement_ph": {
+          "description": "pH channel ph-0: calibrated from the 4-20 mA loop current, with its own acquisition time.",
+          "fields": {
+            "value": "num?",
+            "unit": "const:\"pH\"",
+            "valid": "bool",
+            "quality": "enum:analog_channel_quality",
+            "reason": "enum:analog_channel_quality?",
+            "sensor_instance": "const:\"ph-0\"",
+            "mono_us": "u64s?",
+            "age_ms": "u32?",
+            "calibration_id": "text?",
+            "filtered_value": "num?",
+            "raw_adc": "u16?",
+            "adc_mv": "u16?",
+            "loop_current_ma": "num?",
+            "warnings": "arr:enum:adc_warning"
+          },
+          "rules": [
+            "analog_measurement_quality"
+          ]
+        },
+        "analog_measurement_ec_ms_cm": {
+          "description": "EC channel ec-0 in mS/cm on the SELECTED basis; uncompensated and EC25 values beside it.",
+          "fields": {
+            "value": "num?",
+            "unit": "const:\"mS/cm\"",
+            "valid": "bool",
+            "quality": "enum:analog_channel_quality",
+            "reason": "enum:analog_channel_quality?",
+            "sensor_instance": "const:\"ec-0\"",
+            "mono_us": "u64s?",
+            "age_ms": "u32?",
+            "calibration_id": "text?",
+            "filtered_value": "num?",
+            "raw_adc": "u16?",
+            "adc_mv": "u16?",
+            "basis": "enum:analog_ec_basis?",
+            "uncompensated_ms_cm": "num?",
+            "ec25_ms_cm": "num?",
+            "assumed_temperature_c": "num?",
+            "warnings": "arr:enum:adc_warning"
+          },
+          "rules": [
+            "analog_measurement_quality",
+            "analog_ec_temperature_provenance"
+          ]
+        },
+        "analog_sample_quality": {
+          "description": "Overall validity for the selected control mode (revision 6 wording).",
+          "fields": {
+            "sample_valid": "bool",
+            "validity_basis": "const:\"required_inputs_for_selected_mode\"",
+            "errors": "arr:enum:sample_error"
+          }
+        },
+        "analog_measurements": {
+          "description": "Both analog channels; each keeps its own acquisition time and quality.",
+          "fields": {
+            "ph": "ref:analog_measurement_ph",
+            "ec_ms_cm": "ref:analog_measurement_ec_ms_cm"
+          }
+        },
+        "analog_body_sensor_fault": {
+          "description": "A channel stayed unusable for the input age limit.",
+          "fields": {
+            "sensor_instance": "enum:analog_sensor_instance",
+            "quality": "code?",
+            "unusable_for_ms": "u32?"
+          }
+        },
+        "analog_body_sensor_recovered": {
+          "description": "A faulted channel produced fresh valid acquisitions again.",
+          "fields": {
+            "sensor_instance": "enum:analog_sensor_instance",
+            "quality": "code?",
+            "outage_ms": "u32?"
+          }
+        },
+        "analog_body_alarm": {
+          "description": "Alarm raised or cleared, naming the analog channel.",
+          "fields": {
+            "alarm": "enum:alarm",
+            "sensor_instance": "enum:analog_sensor_instance?",
+            "value": "num?"
+          }
+        },
+        "analog_body_response_check": {
+          "description": "Response check on an analog channel.",
+          "fields": {
+            "sensor_instance": "enum:analog_sensor_instance",
+            "direction": "enum:response_direction",
+            "before_stable_mean": "num?",
+            "after_stable_mean": "num?",
+            "minimum_response": "num?",
+            "result": "enum:response_result",
+            "consecutive_insufficient": "u32"
+          }
+        }
+      },
+      "rules": {
+        "analog_measurement_quality": "quality other than ok requires value and filtered_value null and valid false; valid true requires quality ok, a value, reason null and a per-channel mono_us and age_ms; valid false requires a reason; a channel disabled_in_configuration has null mono_us and age_ms.",
+        "analog_ec_temperature_provenance": "assumed_temperature_c is null unless basis is ec25_assumed_temperature."
+      },
+      "sample_fields": {
+        "revisions": "ref:analog_revisions?",
+        "acquisition": "ref:analog_acquisition",
+        "measurements": "ref:analog_measurements",
+        "quality": "ref:analog_sample_quality"
+      },
+      "event_bodies": {
+        "sensor_fault": "ref:analog_body_sensor_fault",
+        "sensor_recovered": "ref:analog_body_sensor_recovered",
+        "alarm_raised": "ref:analog_body_alarm",
+        "alarm_cleared": "ref:analog_body_alarm",
+        "response_check": "ref:analog_body_response_check"
+      }
+    }
+  },
+  "informational_reason_codes": {
+    "note": "reason fields also carry dose_check, stop_reason, alarm, channel_quality, action_kind and volume_basis names; this list is informational, not a closed set",
+    "engine": [
+      "grow_session_started",
+      "fresh_valid_acquisitions",
+      "actuator_refused",
+      "running_action_stopping",
+      "session_ended_by_operator",
+      "no_action_running",
+      "operator_acknowledged",
+      "loops_selected",
+      "session_age_set_by_operator",
+      "operator_estimate",
+      "operator_start",
+      "recovery_continue",
+      "stopped_after_recovery",
+      "recovery_end_session",
+      "repeated_insufficient_response",
+      "phase_duration_elapsed",
+      "final_phase_maintained",
+      "loop_activation_changed",
+      "run_cut_by_reset_last_saved_estimate_kept",
+      "migrated_format1_capacity_remaining_unknown",
+      "sensor_fault",
+      "sensor_source_changed",
+      "maintenance_granted",
+      "maintenance_released"
+    ],
+    "control": [
+      "tout_arreter",
+      "all_outputs_off",
+      "operator_resume_schedules",
+      "display_counters_only_budgets_unchanged"
+    ]
+  }
+}

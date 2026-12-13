@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:localt:schema:localt.v1:collector-status",
+  "title": "LocalT collector readiness heartbeat",
+  "type": "object",
+  "description": "Readiness heartbeat published by the PC collector on localt/v1/collector/status (QoS 0, not retained), about every 5 s while the collector and its database are ready to store fresh records. Diagnostic only: not a command, not an acknowledgement, not a request for history.",
+  "required": [
+    "schema_version",
+    "kind",
+    "collector_id",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "collector_status"
+    },
+    "collector_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 47
+    },
+    "status": {
+      "$ref": "#/$defs/enum_collector_status"
+    },
+    "database_ready": {
+      "type": "boolean"
+    },
+    "heartbeat_seq": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$"
+    },
+    "heartbeat_period_ms": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 600000
+    },
+    "accepted_payload_schemas": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "enum_collector_status": {
+      "enum": [
+        "ready",
+        "not_ready",
+        "stopping"
+      ]
+    }
+  }
+}

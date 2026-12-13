@@ -1,0 +1,43 @@
+# Development broker and database for the LocalT hydroponics harness.
+#
+# Optional convenience; not run by the firmware repository's tests. Container images are
+# downloaded when you start it. Before `docker compose up`:
+#   1. mosquitto/passwords  -- create with mosquitto_passwd (see mosquitto/mosquitto.conf)
+#   2. mosquitto/acl.conf   -- copy from mosquitto/acl.conf.example
+#   3. postgres_password.txt -- one line, a password of your choice (never commit it)
+# Then point the harness at: --db postgresql://localt_harness@127.0.0.1/localt_harness
+# with the password in PGPASSWORD.
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.18
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl.conf:/mosquitto/config/acl.conf:ro
+      - ./mosquitto/passwords:/mosquitto/config/passwords:ro
+      - mosquitto-data:/mosquitto/data
+
+  postgres:
+    image: postgres:16.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: localt_harness
+      POSTGRES_USER: localt_harness
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+secrets:
+  postgres_password:
+    file: ./postgres_password.txt
+
+volumes:
+  mosquitto-data:
+  postgres-data:

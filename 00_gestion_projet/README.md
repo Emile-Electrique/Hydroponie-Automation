@@ -12,9 +12,9 @@ Cette section répond à quatre questions : **où va-t-on, qui fait quoi, qu'a-t
 
 ## Rituels proposés
 
-- **Point d'équipe toutes les deux semaines** (30 min) : relire les points ouverts, avancer la feuille de route, valider les dépenses. Le compte rendu tient en quelques lignes dans le [journal](../10_journal/).
-- **Revue de conception** avant chaque fabrication (PCB, boîtier) : relecture croisée du schéma et de la nomenclature par au moins une autre personne, consignée dans le registre des décisions.
-- **Bilan de fin de phase** : une entrée de journal qui résume ce qui a marché, ce qui n'a pas marché et ce qu'on change.
+- **Point d'équipe toutes les deux semaines** (30 min) : relire les points ouverts, avancer la feuille de route, valider les dépenses. Le compte rendu tient en quelques lignes dans le [log](../10_log/README.md).
+- **Revue de conception** avant chaque fabrication (PCB, boîtier) : relecture croisée du schéma et de la BOM par au moins une autre personne, consignée dans le registre des décisions.
+- **Bilan de fin de phase** : une entrée de log qui résume ce qui a marché, ce qui n'a pas marché et ce qu'on change.
 
 ## Issues GitHub ou points ouverts ?
 

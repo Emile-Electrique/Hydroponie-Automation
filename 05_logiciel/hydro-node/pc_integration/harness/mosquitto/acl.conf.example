@@ -1,0 +1,30 @@
+# acl.conf.example -- LocalT broker ACL (Mosquitto 2.x). Copy to acl.conf and adapt.
+#
+# Node accounts: give every node its own account whose USERNAME equals its node_id
+# (serial console on the node: mqtt-user <node_id>, then mqtt-password). The firmware also
+# uses the node_id as MQTT client id. %u below is the authenticated username, so a node
+# can publish only its own messages.
+pattern write localt/v1/nodes/%u/records
+pattern write localt/v1/nodes/%u/availability
+pattern write localt/v1/nodes/%u/meta
+pattern write localt/v1/nodes/%u/health
+# Every account may read the collector readiness heartbeat (diagnostic only).
+pattern read  localt/v1/collector/status
+# Nodes of durable LocalT profiles (for example AS7341) keep reading their storage ACKs.
+# The live-only hydroponics node never subscribes to /ack.
+pattern read  localt/v1/nodes/%u/ack
+
+# The collector stores data and announces its readiness. It has no actuator authority:
+# nobody is granted .../commands in this version.
+user localt-collector
+topic read  localt/v1/nodes/+/records
+topic read  localt/v1/nodes/+/availability
+topic read  localt/v1/nodes/+/meta
+topic read  localt/v1/nodes/+/health
+topic write localt/v1/collector/status
+# Only for the ACKs of durable profiles; unused by the hydroponics profile.
+topic write localt/v1/nodes/+/ack
+
+# Test-only account for harness/publish_fixtures.py (illustrative fixture identity).
+user localt-fixture-test
+topic write localt/v1/nodes/lt-a1b2c3d4e5f6/records

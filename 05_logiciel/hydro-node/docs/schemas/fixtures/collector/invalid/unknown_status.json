@@ -1,0 +1,1 @@
+{"schema_version":1,"kind":"collector_status","collector_id":"localt-pc-collector","status":"probably","database_ready":true,"heartbeat_seq":"118","heartbeat_period_ms":5000,"accepted_payload_schemas":["localt.hydroponics.v1"]}

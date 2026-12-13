@@ -1,0 +1,7 @@
+# Development harness only. The parser (localt_hydro) and its tests use the standard library.
+# Not installed or exercised on the machine where the firmware was written.
+paho-mqtt>=2.0,<3
+# Only for --db postgresql://...
+psycopg[binary]>=3.1,<4
+# Optional: lets the unit tests cross-check the JSON Schemas.
+jsonschema>=4.18

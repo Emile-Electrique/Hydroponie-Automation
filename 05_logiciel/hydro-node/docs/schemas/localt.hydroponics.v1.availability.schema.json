@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:localt:schema:localt.hydroponics.v1:availability",
+  "title": "LocalT hydroponics node availability",
+  "type": "object",
+  "description": "Retained /availability message (QoS 1); the broker publishes the last-will form on an unexpected disconnect.",
+  "required": [
+    "schema_version",
+    "node_id",
+    "boot_id",
+    "state"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "node_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "boot_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "state": {
+      "$ref": "#/$defs/enum_availability_state"
+    },
+    "firmware_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "payload_schema": {
+      "const": "localt.hydroponics.v1"
+    },
+    "delivery_mode": {
+      "const": "live_only"
+    },
+    "simulated": {
+      "type": "boolean"
+    },
+    "uptime_s": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "reason": {
+      "const": "last_will"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "enum_availability_state": {
+      "enum": [
+        "online",
+        "updating",
+        "offline"
+      ]
+    }
+  }
+}

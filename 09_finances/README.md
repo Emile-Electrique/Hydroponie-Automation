@@ -15,7 +15,7 @@ Toutes les informations financières du projet sont ici : ce qu'on prévoit de d
 | [`apports_membres.csv`](apports_membres.csv) | Argent ou matériel apporté par chaque membre, et remboursements | À chaque apport ou remboursement |
 | [`feuille_de_temps.csv`](feuille_de_temps.csv) | Heures par membre et par domaine. **À titre informatif** : elles ne comptent pas comme un apport pour l'instant, mais servent à estimer la main-d'œuvre d'une machine | Facultatif |
 | [`ventes.csv`](ventes.csv) | Factures aux clients, acomptes et paiements | À chaque vente |
-| [`cout_de_revient.md`](cout_de_revient.md) | Méthode de calcul du coût d'une machine et du prix de vente | À chaque révision de la nomenclature |
+| [`cout_de_revient.md`](cout_de_revient.md) | Méthode de calcul du coût d'une machine et du prix de vente | À chaque révision de la BOM |
 | [`recus/`](recus/README.md) | Pièces justificatives numérisées | À chaque achat |
 
 ## Enregistrer une dépense en 3 étapes
@@ -26,13 +26,13 @@ Toutes les informations financières du projet sont ici : ce qu'on prévoit de d
 
 Exemple de ligne (montants fictifs, à titre d'illustration seulement) :
 
-| No | Date | Fournisseur | Description | Catégorie | Réf. nomenclature | Phase | Destination | Montant HT | TPS | TVQ | Livraison et frais | Total | Payé par | Pièce justificative |
+| No | Date | Fournisseur | Description | Catégorie | Réf. BOM | Phase | Destination | Montant HT | TPS | TVQ | Livraison et frais | Total | Payé par | Pièce justificative |
 |---|---|---|---|---|---|---|---|--:|--:|--:|--:|--:|---|---|
-| D-0001 | 2026-04-02 | JLCPCB | 5 cartes de contrôle rév. A assemblées | Électronique | ELE-001 | V1 - Phase 1 | V1 | 60.00 | 3.00 | 5.99 | 15.38 | 84.37 | Membre A | recus/2026/2026-04-02_jlcpcb_84-37.pdf |
+| D-0001 | 2026-04-02 | JLCPCB | 5 cartes de contrôle rév. A assemblées | Électronique | ELE-001 | Phase 1 | Développement | 60.00 | 3.00 | 5.99 | 15.38 | 84.37 | Membre A | recus/2026/2026-04-02_jlcpcb_84-37.pdf |
 
 ## Catégories de dépenses
 
-Les mêmes que la nomenclature, pour pouvoir comparer le prévu et le réel :
+Les mêmes que la BOM, pour pouvoir comparer le prévu et le réel :
 **Électronique, Capteurs, Actionneurs, Câblage, Mécanique, Quincaillerie, Hydraulique, Consommables**, plus trois catégories propres aux finances :
 - **Outillage** : outils et équipements réutilisables (fer à souder, imprimante 3D, instruments). Ce ne sont pas des coûts de la machine : on les amortit.
 - **Services** : logiciels, hébergement, frais d'expédition vers un client, certification.
@@ -41,7 +41,7 @@ Les mêmes que la nomenclature, pour pouvoir comparer le prévu et le réel :
 ## Colonne « Destination »
 
 Elle indique **à quoi sert** la dépense. C'est elle qui permet de distinguer la recherche et développement du coût réel d'une machine vendue :
-- `V1`, `V2` : développement de chaque version de la machine.
+- `Développement` : prototypes et tests.
 - `SH-2027-001`… : pièces d'une machine de série précise (numéro de série).
 - `Stock` : pièces achetées d'avance, pas encore attribuées.
 - `Général` : outillage, services, frais communs.
@@ -58,4 +58,4 @@ Elle indique **à quoi sert** la dépense. C'est elle qui permet de distinguer l
 1. Vérifier que chaque reçu du mois a sa ligne dans le registre, et inversement.
 2. Comparer le total dépensé au budget de la phase.
 3. Faire le point sur les avances à rembourser (`apports_membres.csv`).
-4. Noter les faits marquants dans le compte rendu de l'équipe ([journal](../10_journal/)).
+4. Noter les faits marquants dans le compte rendu de l'équipe ([log](../10_log/README.md)).

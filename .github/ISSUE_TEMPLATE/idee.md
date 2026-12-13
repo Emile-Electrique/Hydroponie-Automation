@@ -14,7 +14,7 @@ Description, croquis, liens.
 ## Impacts
 - Exigences touchées (EF-xx, ES-xx) :
 - Coût estimé :
-- Pièces à ajouter à la nomenclature :
+- Pièces à ajouter à la BOM :
 - Risques :
 
 ## Prochaine étape suggérée

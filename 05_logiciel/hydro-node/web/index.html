@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydroponie</title>
+<!-- Icône d'onglet : le symbole d'un MOSFET à canal N, servi par le nœud
+     lui-même (SVG, avec un ICO 16/32 px pour les navigateurs qui l'exigent). -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
+<link rel="stylesheet" href="/vendor/uPlot.min.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ====================== bandeau ====================== -->
+  <!-- Les commandes de session et l’essentiel de son état vivent ici, donc
+       restent visibles depuis n’importe quel onglet. Elles n’existent qu’une
+       fois : aucun autre écran ne les duplique. -->
+  <header class="topbar">
+    <!-- La machine qui répond : son nom (une étiquette) et son identifiant
+         court, tiré de l'adresse MAC d'usine. Le badge ouvre l'identité. -->
+    <div class="ident">
+      <strong id="node-name">Nœud hydroponique</strong>
+      <button type="button" class="id-badge" id="node-id-badge" hidden>—</button>
+      <span id="sim-badge" class="pill warn" hidden>Simulation</span>
+    </div>
+    <div class="session-bar" id="session-bar">
+      <span class="pill" id="hdr-state">—</span>
+      <span class="sep" id="hdr-recipe"></span>
+      <span class="sep" id="hdr-phase"></span>
+      <span class="sep" id="hdr-ratio"></span>
+      <span class="sep" id="hdr-elapsed">—</span>
+      <!-- Deux témoins de SÉLECTION, pas des mesures : vert quand la boucle
+           pH est choisie, bleu pour l’EC, gris quand elle ne l’est pas. Les
+           valeurs se lisent sur les cartes du Tableau de bord, une seule fois. -->
+      <span class="hdr-loop off" id="hdr-ph">PH</span>
+      <span class="hdr-loop off" id="hdr-ec">EC</span>
+    </div>
+    <div class="top-actions">
+      <span class="link-state"><span class="dot" id="link-dot"></span><span id="link-text">Connexion…</span></span>
+      <button id="btn-start" class="go" type="button">Départ</button>
+      <button id="btn-stop" class="danger" type="button">Arrêter</button>
+    </div>
+  </header>
+  <div class="why-bar" id="hdr-why" hidden></div>
+
+  <!-- ====================== onglets ====================== -->
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" data-tab="dashboard" class="active"><span>Tableau de bord</span><kbd>1</kbd></button>
+    <button type="button" role="tab" data-tab="nutrients"><span>Nutriments</span><kbd>2</kbd></button>
+    <button type="button" role="tab" data-tab="lights"><span>Éclairage</span><kbd>3</kbd></button>
+    <button type="button" role="tab" data-tab="reservoir"><span>Réservoir</span><kbd>4</kbd></button>
+    <button type="button" role="tab" data-tab="sensor"><span>Capteur PHEC</span><kbd>5</kbd></button>
+    <button type="button" role="tab" data-tab="connectivity"><span>Connectivité</span><kbd>6</kbd></button>
+  </nav>
+
+  <div class="alert-bar" id="alert-bar" hidden>
+    <span class="dot" id="alert-dot"></span>
+    <span id="alert-text"></span>
+    <button type="button" class="small" id="alert-action" hidden>Acquitter</button>
+  </div>
+
+  <!-- ====================== contenu ====================== -->
+  <main id="content">
+
+    <!-- ---------------- 1. Tableau de bord ---------------- -->
+    <section id="tab-dashboard" class="tab grid-page active" role="tabpanel">
+      <!-- Les cartes de mesure restent : elles portent la plage et la consigne
+           du graphique. Les boutons de session sont dans le bandeau, une fois. -->
+      <!-- Le corps de la carte choisit la boucle (session à l’arrêt seulement)
+           et l’engrenage ouvre ses réglages. Deux boutons FRÈRES : rien n’est
+           imbriqué, donc le clavier et les lecteurs d’écran les distinguent. -->
+      <div class="dash-head">
+        <article class="card reading ph" id="reading-ph">
+          <button type="button" class="reading-body" id="toggle-ph" aria-pressed="false">
+            <span class="name">pH</span>
+            <span class="value">—</span>
+            <span class="target"></span>
+          </button>
+          <button type="button" class="gear" id="gear-ph" aria-label="Réglages de la boucle pH" title="Réglages de la boucle pH">⚙</button>
+          <span class="card-msg" id="msg-ph" hidden></span>
+        </article>
+        <article class="card reading ec" id="reading-ec">
+          <button type="button" class="reading-body" id="toggle-ec" aria-pressed="false">
+            <span class="name">EC</span>
+            <span class="value">—</span>
+            <span class="target"></span>
+          </button>
+          <button type="button" class="gear" id="gear-ec" aria-label="Réglages de la boucle EC" title="Réglages de la boucle EC">⚙</button>
+          <span class="card-msg" id="msg-ec" hidden></span>
+        </article>
+      </div>
+
+      <!-- Le même capteur PHEC mesure aussi ces trois grandeurs. Elles sont
+           surveillées, jamais des boucles de dosage : ce ne sont pas des
+           boutons de sélection. La pastille à droite donne l’état du capteur,
+           indépendamment des boucles choisies, et mène à son onglet. -->
+      <div class="dash-extra" id="dash-extra">
+        <article class="card mini-reading" id="mini-temp"><span class="name">Température</span><span class="value">—</span><span class="meta"></span></article>
+        <article class="card mini-reading" id="mini-tds"><span class="name">TDS</span><span class="value">—</span><span class="meta"></span></article>
+        <article class="card mini-reading" id="mini-sal"><span class="name">Salinité</span><span class="value">—</span><span class="meta"></span></article>
+        <button type="button" class="card phec-chip" id="phec-chip" aria-label="État du capteur PHEC">
+          <span class="dot"></span><span class="what">PHEC</span><span class="state">—</span><span class="age"></span>
+        </button>
+      </div>
+
+      <article class="card chart-card">
+        <div class="chart-toolbar">
+          <div class="row tight" role="group" aria-label="Durée affichée" id="range-group">
+            <button type="button" class="small" data-range="600">10 min</button>
+            <button type="button" class="small" data-range="1800">30 min</button>
+            <button type="button" class="small" data-range="3600">1 h</button>
+          </div>
+          <span class="grow"></span>
+          <div class="row tight" role="group" aria-label="Grandeur affichée" id="metric-group">
+            <button type="button" class="small" data-metric="phec">pH / EC</button>
+            <button type="button" class="small" data-metric="temperature_c">Température</button>
+            <button type="button" class="small" data-metric="tds_ppm">TDS</button>
+            <button type="button" class="small" data-metric="salinity_ppm">Salinité</button>
+          </div>
+        </div>
+        <div class="chart-host" id="chart-host">
+          <div id="chart-tip" class="chart-tip" hidden></div>
+        </div>
+      </article>
+
+      <div class="bottle-strip" id="dash-bottles"></div>
+    </section>
+
+    <!-- ---------------- 2. Nutriments ---------------- -->
+    <!-- Du plus fréquent au plus rare : ce qui manque au dosage automatique,
+         les quatre flacons, puis les réglages partagés des boucles. -->
+    <section id="tab-nutrients" class="tab" role="tabpanel">
+      <div class="card readiness" id="readiness" aria-live="polite"></div>
+      <div class="nutrient-grid" id="pump-cards"></div>
+      <!-- Les réglages partagés des boucles vivent dans une fenêtre ; la page
+           n'en garde qu'un résumé et l'accès. -->
+      <div class="card loop-entry" id="loop-entry">
+        <button type="button" class="cog-btn" id="btn-loop"><span class="cog" aria-hidden="true">⚙</span><span>Boucle de contrôle</span></button>
+        <span class="loop-summary small" id="loop-summary"></span>
+      </div>
+    </section>
+
+    <!-- ---------------- 3. Éclairage ---------------- -->
+    <section id="tab-lights" class="tab" role="tabpanel">
+      <!-- Lumière 1 au-dessus de Lumière 2, dans une colonne centrée et
+           bornée : lisible de loin sans s’étirer sur tout l’écran. -->
+      <div class="light-stack" id="light-cards"></div>
+    </section>
+
+    <!-- ---------------- 4. Réservoir ---------------- -->
+    <!-- Deux choses, et rien d’autre : le volume du réservoir et la
+         circulation. Les réglages des boucles vivent sur leurs cartes de
+         lecture, et la session sur le bandeau. -->
+    <section id="tab-reservoir" class="tab" role="tabpanel">
+      <!-- Le premier démarrage sur la configuration d'une version précédente :
+           une ligne, et le détail dans une fenêtre. Absente sinon. -->
+      <div class="card migration-line" id="card-migration" hidden>
+        <span class="grow small" id="migration-summary"></span>
+        <button type="button" class="small" id="btn-migration">Détails…</button>
+      </div>
+      <!-- Une grille de deux colonnes : les deux cuves côte à côte, et la
+           circulation dessous, sur toute la largeur des deux. -->
+      <div class="tank-grid" id="tank-cards">
+        <article class="card circulation-card" id="card-circulation">
+          <div class="head">
+            <h2>Circulation</h2>
+            <span class="pill" id="circulation-pill">—</span>
+            <span class="small" id="circulation-info"></span>
+            <span class="grow"></span>
+            <div class="row tight" id="circulation-actions"></div>
+            <button type="button" class="cog-btn small" id="btn-circ-settings" aria-label="Réglage de la circulation pour le dosage"><span class="cog" aria-hidden="true">⚙</span><span>Dosage</span></button>
+          </div>
+          <div class="notice warn small" id="circulation-legacy" hidden></div>
+          <div class="small faint" id="circulation-note"></div>
+        </article>
+      </div>
+      <div class="row" id="session-age-row" style="margin-top:var(--gap)">
+        <button type="button" id="btn-session-age" class="small" hidden>Âge de la session…</button>
+        <span class="small faint" id="session-note"></span>
+      </div>
+    </section>
+
+    <!-- ---------------- 5. Capteur PHEC ---------------- -->
+    <!-- Un seul propriétaire pour l’instrument : ses mesures, sa
+         communication, son étalonnage et ses diagnostics, en quatre vues
+         contenues plutôt qu’une page très haute. -->
+    <section id="tab-sensor" class="tab" role="tabpanel">
+      <nav class="subtabs" id="sensor-subtabs" aria-label="Capteur PHEC">
+        <button type="button" data-view="measures" class="active">Mesures</button>
+        <button type="button" data-view="comm">Communication</button>
+        <button type="button" data-view="cal">Étalonnage</button>
+        <button type="button" data-view="diag">Diagnostics</button>
+        <span class="small faint grow" id="sensor-status" role="status" aria-live="polite"></span>
+      </nav>
+      <div class="sensor-view" id="sensor-view"></div>
+    </section>
+
+    <!-- ---------------- 6. Connectivité ---------------- -->
+    <section id="tab-connectivity" class="tab" role="tabpanel">
+      <!-- Quatre cartes de synthèse ; chaque réglage est derrière l'engrenage
+           de sa carte. -->
+      <div class="conn-grid" id="conn-cards"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ====================== superpositions ====================== -->
+<!-- Fenêtres de configuration : UN gabarit, une taille par taille d'écran
+     (app.css .cfgwin). Titre et fermeture, onglets, contenu, état, pied :
+     toujours aux mêmes places. -->
+<dialog id="dlg-overlay" class="cfgwin" aria-labelledby="overlay-title">
+  <div class="cfg-head">
+    <div class="cfg-title grow"><h2 id="overlay-title"></h2><span id="overlay-sub" class="small faint"></span></div>
+    <span class="cfg-machine" id="overlay-machine"></span>
+    <button type="button" class="quiet cfg-x" id="overlay-close" aria-label="Fermer">✕</button>
+  </div>
+  <nav class="cfg-tabs single" aria-label="Vue"></nav>
+  <div class="cfg-body" id="overlay-body"></div>
+  <div class="cfg-status"><span class="err small" id="overlay-err" role="alert"></span></div>
+  <div class="cfg-foot">
+    <span class="grow"></span>
+    <button type="button" id="overlay-cancel">Annuler</button>
+    <button type="button" id="overlay-save" class="primary">Enregistrer</button>
+  </div>
+  <div class="cfg-confirm" hidden role="alertdialog" aria-labelledby="overlay-confirm-title">
+    <h3 class="cfg-confirm-title" id="overlay-confirm-title"></h3>
+    <p class="cfg-confirm-text"></p>
+    <div class="row"><button type="button" class="cfg-confirm-cancel">Annuler</button><button type="button" class="primary cfg-confirm-ok">Confirmer</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlg-panel" class="cfgwin" aria-labelledby="panel-title">
+  <div class="cfg-head">
+    <div class="cfg-title grow"><h2 id="panel-title"></h2><span id="panel-sub" class="small faint"></span></div>
+    <span class="cfg-machine" id="panel-machine"></span>
+    <span id="panel-status" class="pill" role="status" aria-live="polite" hidden></span>
+    <button type="button" class="danger small" id="panel-stop" hidden>Arrêter la pompe</button>
+    <button type="button" class="quiet cfg-x" id="panel-close" aria-label="Fermer la fenêtre">✕</button>
+  </div>
+  <nav class="cfg-tabs" id="panel-tabs" role="tablist" aria-label="Sections"></nav>
+  <div class="cfg-body" id="panel-body"></div>
+  <div class="cfg-status"><span class="err small" id="panel-err" role="alert"></span></div>
+  <div class="cfg-foot">
+    <button type="button" class="quiet small" id="panel-reset" hidden>Valeurs par défaut de cette section</button>
+    <span class="grow"></span>
+    <button type="button" id="panel-cancel">Annuler</button>
+    <button type="button" class="primary" id="panel-save">Enregistrer</button>
+  </div>
+  <div class="cfg-confirm" hidden role="alertdialog" aria-labelledby="panel-confirm-title">
+    <h3 class="cfg-confirm-title" id="panel-confirm-title"></h3>
+    <p class="cfg-confirm-text"></p>
+    <div class="row"><button type="button" class="cfg-confirm-cancel">Annuler</button><button type="button" class="primary cfg-confirm-ok">Confirmer</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlg-confirm" aria-labelledby="confirm-title">
+  <div class="dlg-head"><h2 id="confirm-title"></h2></div>
+  <div class="dlg-body"><p id="confirm-text" style="margin:0"></p><p class="small faint" id="confirm-machine" style="margin:8px 0 0"></p></div>
+  <div class="dlg-foot">
+    <button type="button" id="confirm-cancel">Annuler</button>
+    <button type="button" id="confirm-ok" class="primary">Confirmer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div class="dlg-head"><h2 id="help-title">Clavier</h2></div>
+  <div class="dlg-body" id="help-body"></div>
+  <div class="dlg-foot"><button type="button" id="help-close" class="primary">Fermer</button></div>
+</dialog>
+
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+<noscript><p class="banner">JavaScript est requis pour l’interface locale.</p></noscript>
+
+<script src="/vendor/uPlot.iife.min.js"></script>
+<script src="/labels.js"></script>
+<script src="/session_history.js"></script>
+<script src="/chart.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
