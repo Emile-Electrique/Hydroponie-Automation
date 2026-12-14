@@ -1,6 +1,6 @@
 # Manuel d'utilisation
 
-Comment installer, régler et utiliser la machine au quotidien. Aucune connaissance en électronique ou en programmation n'est nécessaire. Pour comprendre ce qui se passe à l'intérieur, lire [comment la machine fonctionne](README.md).
+Comment installer, régler et utiliser la machine au quotidien. Aucune connaissance en électronique ou en programmation n'est nécessaire. Pour le fonctionnement interne, voir l'[architecture du système](README.md).
 
 > ⚠️ **Machine en développement.** Au 2026-11-21, les pompes et les relais n'avaient pas encore été testés avec ce programme. Faire les premiers essais **avec de l'eau seulement**, en restant à côté de la machine.
 
@@ -146,6 +146,8 @@ Les numéros du programme **ne correspondent pas** à ceux imprimés sur la cart
 4. Lire le volume, l'inscrire, puis **Enregistrer**.
 5. Refaire la mesure deux ou trois fois pour vérifier qu'elle donne à peu près le même résultat.
 
+> **« Registre de doses plein » pendant cette étape ?** C'est attendu sur une machine neuve : tant que le débit d'une pompe est inconnu, chaque essai est gardé en note, et 8 essais remplissent le registre. Appuyer sur **Vérifier…**, puis **Tout valider**. **Enregistrer le débit de chaque pompe avant de passer à la suivante** limite le problème.
+
 ### Étape 6 : fixer les limites de chaque flacon
 
 *Nutriments → Réglages → Dosage et limites*. Ces limites protègent les plantes si un réglage ou un capteur est mauvais.
@@ -283,17 +285,22 @@ Une heure de fin plus petite que l'heure de début passe minuit : de 20:00 à 06
 
 Au retour du courant, les pompes doseuses restent à l'arrêt. Aucune dose n'est refaite. La circulation et les lumières reprennent leur dernier réglage, si l'heure est connue pour les lumières à l'horaire.
 
-**Si une culture était en cours, le dosage automatique ne reprend pas tout seul.** À faire :
+**Si une culture était en cours, le dosage automatique ne reprend pas tout seul.** La page affiche « La machine a redémarré pendant une session » et un bouton **Décider…**
 
-1. Vérifier l'heure dans *Connectivité*.
-2. Vérifier le contenu des flacons. Si la coupure est arrivée pendant une dose, l'estimation est marquée incertaine : mesurer et corriger avec *Remplir… → Elle contient maintenant*.
-3. Appuyer sur **Arrêter**, puis remettre la recette à la bonne phase (ci-dessous), puis **Départ**.
+1. Vérifier l'heure dans *Connectivité*. Sans elle, la recette ne retrouve pas sa phase.
+2. Appuyer sur **Décider…**. Si une dose a été coupée, choisir d'abord **Vérifier les doses…** ([voir plus bas](#doses-à-vérifier)), puis mesurer le contenu du flacon et le corriger avec *Remplir… → Elle contient maintenant*.
+3. Choisir **Continuer la session** : la recette, sa phase et les plafonds sont conservés. Aucune pompe ne démarre encore.
+4. Vérifier l'eau, puis appuyer sur **Départ**.
 
-> **Limite connue.** Si on appuie directement sur **Départ**, la machine répond « décision de reprise requise », mais la page n'offre pas encore de bouton pour prendre cette décision ([PO-31](../00_gestion_projet/points_ouverts.md)). Il faut passer par **Arrêter**.
+<p align="center"><img src="images/reprise_session.jpg" alt="Fenêtre de reprise après un redémarrage" width="80%"></p>
+
+**Terminer la session** ferme la culture : le prochain **Départ** recommencera à la phase 1.
+
+> **Version du programme.** Ces boutons existent à partir de la version `03e13018`. La version installée se lit dans *Connectivité → ⚙ Détails → Système*, à la ligne *Build*. Avec une version plus ancienne, il faut passer par **Arrêter**, puis [reprendre à la bonne phase](#reprendre-à-la-bonne-phase).
 
 ### Reprendre à la bonne phase
 
-Comme chaque **Départ** recommence à la phase 1, il faut préparer une recette qui commence là où la culture est rendue :
+Utile après **Arrêter** ou après un défaut du capteur, qui terminent la session. Comme le prochain **Départ** recommence à la phase 1, préparer une recette qui commence là où la culture est rendue :
 
 1. *Tableau de bord → ⚙ de la carte EC → Nouvelle…*
 2. Y mettre seulement les phases **qui restent**. Raccourcir la première du nombre de jours déjà faits.
@@ -336,8 +343,8 @@ Comme chaque **Départ** recommence à la phase 1, il faut préparer une recette
 | **la condition persiste** | On a appuyé sur **Départ**, mais la mesure est encore trop loin | Continuer la correction à la main |
 | **revue d'inversion** | La machine voulait corriger dans le sens contraire, moins d'une heure après une dose | La dose de pH est probablement **trop forte**. La réduire, puis **Départ** |
 | **stabilisation trop longue** | L'eau n'est pas redevenue stable en 20 minutes | Vérifier la circulation et la position des électrodes |
-| **décision de reprise requise** | Coupure de courant pendant une culture | Voir la [section 7](#7-après-une-coupure-de-courant) |
-| **registre de doses plein** | Trop de doses ont été interrompues | Voir ci-dessous |
+| **La machine a redémarré pendant une session** | Coupure de courant pendant une culture | Voir la [section 7](#7-après-une-coupure-de-courant) |
+| **doses à vérifier**, **registre de doses plein** | Des doses ont été interrompues | Voir [ci-dessous](#doses-à-vérifier) |
 
 ### La machine s'est bloquée
 
@@ -361,12 +368,18 @@ L'état affiche « arrêt sur défaut ». La culture n'est **pas** perdue. Ne pa
 | Les doses n'ont pas d'effet | Vérifier le volume inscrit, le débit de la pompe et la date du produit |
 | La page semble figée | Regarder l'indicateur **En direct**, en haut à droite. Recharger la page |
 
-### « Registre de doses plein »
+### Doses à vérifier
 
-Chaque dose interrompue avec **Arrêter** ou par une panne reste notée comme incertaine. Après **8 doses interrompues** au total, la machine refuse toute nouvelle dose, et la page n'offre pas encore de moyen de les vérifier ([PO-32](../00_gestion_projet/points_ouverts.md)).
+Quand une dose est interrompue, la machine ne sait pas combien de liquide est vraiment sorti. Elle garde cette dose en note jusqu'à ce qu'on la vérifie. **À 8 doses à vérifier, elle refuse toute nouvelle dose.**
 
-- **Pour l'éviter** : laisser les doses, les amorçages et les mesures de débit se terminer, sauf en cas de problème.
-- **Si ça arrive** : redémarrer ne règle pas le problème. Demander à la personne qui s'occupe du programme.
+1. Appuyer sur **Vérifier…** dans le message, ou au bas de l'onglet *Nutriments*.
+2. Pour chaque ligne, la page propose une quantité, calculée d'après le temps de marche. La corriger si on connaît la vraie valeur, puis **Valider**. **Tout valider** accepte toutes les valeurs affichées.
+
+<p align="center"><img src="images/doses_a_verifier.jpg" alt="Liste des doses à vérifier" width="80%"></p>
+
+Les amorçages et les mesures de débit faits **avant** de connaître le débit d'une pompe apparaissent aussi dans cette liste, même s'ils se sont bien terminés. Ils n'ont rien versé dans le réservoir : il suffit de les valider.
+
+*(Version `03e13018` ou plus récente. Avec une version plus ancienne, la page n'offre pas ce moyen : demander à la personne qui s'occupe du programme.)*
 
 ### Raccourcis clavier
 

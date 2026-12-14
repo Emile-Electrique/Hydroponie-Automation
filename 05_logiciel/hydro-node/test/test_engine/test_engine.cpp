@@ -996,6 +996,113 @@ void test_stop_cancels_a_manual_dose_and_deducts_only_what_ran(void) {
   TEST_ASSERT_TRUE_MESSAGE(left < 500000u, "nothing was deducted for the part that ran");
 }
 
+// ===========================================================================
+//  Ways out of a blocked state (the page offers each of them)
+// ===========================================================================
+static OperatorResult reservoirDose(uint8_t pump, uint32_t amount_ul, const char *request_id, Engine *eng = &g_engine) {
+  OperatorCommand c;
+  operatorCommandClear(&c);
+  c.type = kOpManualDose;
+  c.pump = pump;
+  c.amount_ul = amount_ul;
+  c.into_reservoir = 1;
+  copyString(c.request_id, sizeof(c.request_id), request_id);
+  return eng->handle(c, env());
+}
+
+static OperatorResult recoveryDecision(uint8_t decision, Engine *eng) {
+  OperatorCommand c;
+  operatorCommandClear(&c);
+  c.type = kOpRecoveryDecision;
+  c.decision = decision;
+  return eng->handle(c, env());
+}
+
+// A lockout holds the session, it does not end it: the operator corrects by
+// hand, then Depart continues the SAME session.
+void test_a_locked_out_session_resumes_in_place_after_a_manual_correction(void) {
+  commissioned(false, true);
+  startEngine();
+  noChemicalResponse();
+  runSession(5800, 1500);
+  char kept[kBatchIdMax];
+  copyString(kept, sizeof(kept), g_engine.status(env()).batch_id);
+  g_sim.ph = 7200;
+  advance(30);
+  TEST_ASSERT_EQUAL_UINT8(kPhaseFaultHold, g_engine.status(env()).phase);
+  TEST_ASSERT_EQUAL_UINT8(kHoldPhHardLockout, g_engine.status(env()).hold_reason);
+  TEST_ASSERT_EQUAL_STRING("condition_persists", simpleCommand(kOpStart).code);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(kOpStatusOk, reservoirDose(3, 2000, "by-hand").status,
+                                  "a held session refused the manual correction it needs");
+  advance(30);
+  g_sim.ph = 6100;
+  advance(30);
+  TEST_ASSERT_EQUAL_UINT8(kOpStatusOk, simpleCommand(kOpStart).status);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE(kept, g_engine.status(env()).batch_id, "Depart replaced the held session");
+}
+
+// After a power cut, Depart alone is refused; "continue" keeps the session and
+// its recipe phase, starts nothing by itself, and Depart then runs it again.
+void test_continue_after_power_loss_keeps_the_session_and_its_phase(void) {
+  commissioned(false, true);
+  startEngine();
+  runSession(5800, 1500);
+  for (int i = 0; i < 120 && g_engine.status(env()).active_action_id != 0; ++i) advance(1);
+  advance(5);
+  char kept[kBatchIdMax];
+  copyString(kept, sizeof(kept), g_engine.status(env()).batch_id);
+  LedgerState restored;
+  TEST_ASSERT_TRUE(decodeLedger(g_ports.blob, g_ports.blob_len, &restored));
+  advanceDays(8);
+  const uint8_t phase = g_engine.status(env()).phase_index;
+  g_sim.boot = 2;
+  g_engine2.begin(g_cfg, restored, true, env(), &g_ports);
+  advance(60, &g_engine2);
+  TEST_ASSERT_EQUAL_STRING("recovery_decision_required", simpleCommand(kOpStart, &g_engine2).code);
+
+  const int doses_before = g_ports.dose_count;
+  TEST_ASSERT_EQUAL_UINT8(kOpStatusOk, recoveryDecision(kRecContinue, &g_engine2).status);
+  advance(600, &g_engine2);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(kPhasePaused, g_engine2.status(env()).phase, "continue started dosing by itself");
+  TEST_ASSERT_EQUAL_INT(doses_before, g_ports.dose_count);
+
+  TEST_ASSERT_EQUAL_UINT8(kOpStatusOk, simpleCommand(kOpStart, &g_engine2).status);
+  const EngineStatus st = g_engine2.status(env());
+  TEST_ASSERT_EQUAL_UINT8(kPhaseMaintenance, st.phase);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE(kept, st.batch_id, "the session was replaced");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(phase, st.phase_index, "the recipe phase was lost");
+}
+
+// Eight unreviewed interruptions refuse every new dose; reviewing one of them
+// is enough to dose again.
+void test_a_register_full_of_interruptions_is_freed_by_a_review(void) {
+  commissioned(true, true);
+  startEngine();
+  noChemicalResponse();
+  advance(30);
+  uint32_t first = 0;
+  for (int i = 0; i < kLedgerRing; ++i) {
+    char id[16];
+    snprintf(id, sizeof(id), "cut-%d", i);
+    const OperatorResult r = reservoirDose(0, 33000, id);
+    TEST_ASSERT_EQUAL_UINT8(kOpStatusOk, r.status);
+    if (i == 0) first = r.action_id;
+    advance(1);
+    simpleCommand(kOpStop);
+    advance(3600);
+  }
+  TEST_ASSERT_EQUAL_STRING("dose_ledger_capacity", reservoirDose(0, 5000, "refused").code);
+  OperatorCommand c;
+  operatorCommandClear(&c);
+  c.type = kOpReconcile;
+  c.action_id = first;
+  c.estimated_ul = 34000;
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("invalid_estimate", g_engine.handle(c, env()).code, "more than was requested");
+  c.estimated_ul = 12000;
+  TEST_ASSERT_EQUAL_UINT8(kOpStatusOk, g_engine.handle(c, env()).status);
+  TEST_ASSERT_EQUAL_UINT8(kOpStatusOk, reservoirDose(0, 5000, "accepted").status);
+}
+
 // "Remplir": an absolute inventory update that commands no output.
 void test_refill_full_sets_capacity_and_commands_nothing(void) {
   commissioned(true, true);
@@ -1991,6 +2098,9 @@ int main(int, char **) {
   RUN_TEST(test_start_is_refused_while_a_manual_dose_runs);
   RUN_TEST(test_second_manual_dose_is_refused_not_queued);
   RUN_TEST(test_stop_cancels_a_manual_dose_and_deducts_only_what_ran);
+  RUN_TEST(test_a_locked_out_session_resumes_in_place_after_a_manual_correction);
+  RUN_TEST(test_continue_after_power_loss_keeps_the_session_and_its_phase);
+  RUN_TEST(test_a_register_full_of_interruptions_is_freed_by_a_review);
   RUN_TEST(test_refill_full_sets_capacity_and_commands_nothing);
   RUN_TEST(test_intent_write_failure_never_commands_on);
   RUN_TEST(test_power_loss_after_intent_before_outcome_is_uncertain);

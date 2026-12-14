@@ -1,354 +1,398 @@
-# 02 · Architecture : comment la machine fonctionne
+# 02 · Architecture du système
 
-Cette note explique **ce qu'on a construit** et **ce que fait le programme**, sans supposer qu'on sait programmer. Elle a été écrite en lisant le [code](../05_logiciel/hydro-node/) installé dans la machine. Si les deux se contredisent, le code a raison.
+Ce document décrit l'architecture matérielle et logicielle de la machine, la loi de commande et les mécanismes de sûreté. Il suppose des notions de base en électronique, en programmation embarquée et en asservissement. Il a été rédigé à partir du [code source](../05_logiciel/hydro-node/). En cas d'écart, le code fait foi.
 
-Pour **se servir** de la machine, lire plutôt le **[Manuel d'utilisation](manuel_utilisation.md)**.
+Pour l'exploitation de la machine, voir le **[Manuel d'utilisation](manuel_utilisation.md)**. Pour le brochage et la compilation, voir la [section logicielle](../05_logiciel/README.md).
 
-**Dans cette note**
-1. [L'idée en une minute](#1-lidée-en-une-minute)
-2. [Ce qu'on a construit](#2-ce-quon-a-construit)
-3. [Le programme est une petite équipe](#3-le-programme-est-une-petite-équipe)
-4. [Au démarrage](#4-au-démarrage)
-5. [Mesurer](#5-mesurer)
-6. [Décider](#6-décider)
-7. [Doser](#7-doser)
-8. [Attendre](#8-attendre)
-9. [Quand quelque chose va mal](#9-quand-quelque-chose-va-mal)
-10. [Ce que la machine retient](#10-ce-que-la-machine-retient)
-11. [La page web et le réseau](#11-la-page-web-et-le-réseau)
-12. [Où trouver quoi dans le code](#12-où-trouver-quoi-dans-le-code)
-13. [Ce qui est prouvé, et ce qui ne l'est pas](#13-ce-qui-est-prouvé-et-ce-qui-ne-lest-pas)
-
----
-
-## 1. L'idée en une minute
-
-Les racines baignent dans de l'eau qui contient des nutriments. Deux choses doivent rester correctes :
-
-- le **pH**, l'acidité de l'eau. Trop haut ou trop bas, la plante n'arrive plus à absorber ses nutriments ;
-- la **conductivité** (notée **EC** dans la page web). Plus il y a de nutriments dissous, plus l'eau conduit l'électricité. C'est donc une façon de mesurer la « concentration du repas ».
-
-Ces valeurs bougent sans arrêt, parce que les plantes boivent et mangent. La machine fait ce que ferait un jardinier prudent :
-
-```mermaid
-flowchart LR
-    M["Mesurer"] --> C["Comparer<br/>à la cible"]
-    C -->|"tout va bien"| M
-    C -->|"hors cible<br/>depuis assez longtemps"| D["Ajouter<br/>une petite dose"]
-    D --> A["Laisser<br/>mélanger"]
-    A --> M
-```
-
-Tout l'art du programme est dans les mots « prudent », « petite » et « laisser mélanger ». On peut toujours ajouter un peu de produit plus tard. On ne peut pas en retirer.
+| Section | Sujet |
+|:-:|---|
+| [1](#1-problème-de-commande) | Problème de commande |
+| [2](#2-architecture-matérielle) | Architecture matérielle |
+| [3](#3-architecture-logicielle) | Architecture logicielle et ordonnancement |
+| [4](#4-chaîne-de-mesure) | Chaîne de mesure |
+| [5](#5-loi-de-commande) | Loi de commande |
+| [6](#6-exécution-dune-dose) | Exécution d'une dose |
+| [7](#7-machine-à-états-et-traitement-des-défauts) | Machine à états et traitement des défauts |
+| [8](#8-persistance-et-reprise) | Persistance et reprise |
+| [9](#9-interface-réseau) | Interface réseau |
+| [10](#10-vérification) | Vérification |
+| [11](#11-limites-connues) | Limites connues |
 
 ---
 
-## 2. Ce qu'on a construit
+## 1. Problème de commande
 
-| Partie | Ce que c'est | Son rôle, comme dans un corps |
+La solution nutritive d'une culture hydroponique est un procédé lent, dont deux grandeurs doivent être régulées :
+
+| Grandeur | Signification | Actionneurs |
 |---|---|---|
-| **Capteur PHEC** | Un boîtier et deux électrodes plongées dans l'eau | Les **sens** : pH, conductivité, température |
-| **ESP32** | Un petit ordinateur de la taille d'une boîte d'allumettes, avec le Wi-Fi | Le **cerveau** |
-| **Carte de contrôle** | Le circuit qu'on a dessiné | Les **nerfs** : elle transforme un petit signal du cerveau en courant pour les moteurs |
-| **4 pompes doseuses** | Nutriment A, nutriment B, pH+ et pH− | Les **mains** |
-| **3 relais** | Des interrupteurs électriques : circulation, lumière 1, lumière 2 | Les **mains** aussi, pour le 120 V |
-| **Page web** | Un site servi par la machine elle-même | Le **visage** : on y lit l'état, on y donne des ordres |
+| **pH** | Conditionne la disponibilité des nutriments pour la plante | Dosage d'acide (pH−) ou de base (pH+) |
+| **Conductivité électrique** (EC, en mS/cm) | Image de la concentration totale en ions dissous | Dosage de deux solutions mères, A et B |
+
+Quatre propriétés du procédé orientent la conception :
+
+1. **Actionnement unidirectionnel.** On ajoute un réactif, on ne le retire pas. Une EC trop élevée ne se corrige que par dilution, et aucun actionneur ne le fait. Un dépassement coûte donc beaucoup plus cher qu'une correction trop lente.
+2. **Retard de transport et de mélange.** La mesure n'est représentative qu'après homogénéisation du réservoir. Une correction décidée avant ce délai s'appuie sur une valeur périmée et mène au surdosage.
+3. **Gain non linéaire et variable.** La réponse du pH à une dose suit une courbe de titrage. Elle dépend du pouvoir tampon de la solution, qui change avec sa composition. Aucun modèle du procédé n'est identifié à ce jour.
+4. **Incompatibilité chimique.** À l'état concentré, des constituants de A et de B précipitent lorsqu'ils se rencontrent. Les deux solutions sont donc injectées séparément, avec un mélange intermédiaire.
+
+La commande retenue est volontairement conservatrice : des impulsions de faible volume, bornées, espacées par un temps de mélange et conditionnées à la stabilité de la mesure.
+
+---
+
+## 2. Architecture matérielle
 
 ```mermaid
 flowchart LR
-    EAU[("Réservoir")] -->|"électrodes"| PHEC["Capteur PHEC"]
-    PHEC -->|"mesures"| ESP["ESP32<br/>le programme"]
-    ESP -->|"ordres"| CARTE["Carte de contrôle"]
-    CARTE --> PD["4 pompes doseuses"]
-    CARTE --> R["3 relais"]
-    PD -->|"petites doses"| EAU
-    R --> CIRC["Pompe de circulation"]
-    R --> LUM["2 lumières"]
-    CIRC -->|"brasse"| EAU
-    ESP <-->|"Wi-Fi"| WEB["Page web"]
+    RES[("Réservoir")] -->|"électrodes"| PHEC["Transmetteur PHEC<br/>pH, EC, température"]
+    PHEC <-->|"RS485, Modbus RTU<br/>9600 bauds, 8N1"| CONV["Convertisseur<br/>RS485 / UART 3,3 V"]
+    CONV <-->|"UART2"| ESP["ESP32<br/>2 cœurs, Wi-Fi"]
+    ESP -->|"GPIO 4, 2, 15, 16"| MOS["4 étages MOSFET<br/>côté bas, 12 V"]
+    ESP -->|"GPIO 25, 26, 27"| SSR["3 relais statiques<br/>120 V c.a."]
+    MOS --> PP["Pompes péristaltiques<br/>P1 à P4"]
+    SSR --> CIRC["Pompe de circulation"]
+    SSR --> LUM["Éclairage, 2 voies"]
+    ESP <-->|"HTTP, WebSocket"| NAV["Navigateur"]
+    ESP -.->|"MQTT, facultatif"| PC["PC"]
 ```
 
-**Le choix le plus important : le cerveau est dans la machine.** Le téléphone et l'ordinateur ne sont que des télécommandes avec un écran. On peut fermer la page, perdre Internet ou éteindre l'ordinateur : la machine continue, et une pompe en marche s'arrête quand même au bon moment.
+Les pompes péristaltiques et la pompe de circulation referment la boucle sur le réservoir.
 
-### Pourquoi un nouveau capteur ?
+| Sous-système | Réalisation | Justification |
+|---|---|---|
+| **Commande** | ESP32 autonome : acquisition, régulation, chronométrage et interface web sur la même puce | Aucune fonction de sûreté ne dépend du réseau ni d'un ordinateur |
+| **Mesure** | Un transmetteur unique pour le pH, l'EC et la température, en liaison numérique | Le premier prototype employait deux appareils analogiques. La mesure du pH était fortement perturbée dès que la sonde de conductivité était immergée |
+| **Dosage** | Pompes péristaltiques 12 V, MOSFET canal N côté bas (CSD17318Q2), diode de roue libre (SS14) | Le fluide ne touche que le tube. Le volume est, en première approximation, proportionnel au temps de marche |
+| **Charges 120 V** | Relais statiques, commande de 3 à 32 V c.c. | Pilotage direct par une sortie 3,3 V, avec isolation du secteur |
+| **Alimentation** | 12 V c.c., abaisseur synchrone LMR51430 vers 5 V, régulateur 3,3 V du module ESP32 | |
 
-Le premier prototype mesurait le pH et la conductivité avec deux appareils séparés. Le pH devenait faux dès que l'autre sonde était dans l'eau. Un seul appareil fait maintenant les deux mesures. Il envoie des **nombres** au lieu d'une tension électrique, ce qui évite aussi les erreurs de conversion.
+Chaque grille de MOSFET a une résistance série de 100 Ω et un rappel à la masse de 10 kΩ. Pendant l'amorçage, avant que le programme pilote les broches, ce rappel maintient la sortie bloquée. Le cas de GPIO 15 (pompe P3), que l'ESP32 tire vers le haut pendant la réinitialisation, reste à mesurer ([PO-29](../00_gestion_projet/points_ouverts.md)).
 
-### Pourquoi deux nutriments, A et B ?
-
-Concentrés et mélangés ensemble, certains ingrédients réagissent et forment un dépôt que la plante ne peut pas utiliser. On les garde donc dans deux flacons, et le programme ne les verse **jamais en même temps**.
-
----
-
-## 3. Le programme est une petite équipe
-
-L'ESP32 fait plusieurs choses à la fois. Le programme est donc organisé comme une équipe, où chacun a **un seul travail** et une **priorité**. Si deux membres veulent travailler en même temps, le plus important passe en premier.
-
-| Membre de l'équipe | Son travail | Priorité |
-|---|---|:-:|
-| **Le minuteur** | Couper la pompe à la fin de la dose | À part, la plus haute |
-| **Le lecteur** | Interroger le capteur chaque seconde | 5 |
-| **Le décideur** | Vérifier la sécurité, décider des doses, tenir les comptes | 4 |
-| **Le serveur web** | Envoyer la page, recevoir les clics | 3 |
-| **L'assistant** | Lire l'horloge et les capteurs de niveau, s'il y en a | 2 |
-| **Le messager** | Envoyer les mesures à un PC, si on l'active | 2 |
-| **Le concierge** | Garder le Wi-Fi en vie, installer les mises à jour | 1 |
-
-Deux règles tiennent l'équipe ensemble :
-
-1. **Une seule personne a la clé des sorties.** Aucun membre n'allume une pompe directement. Il fait une demande à un « gardien » (`actuator_service`), qui vérifie qu'elle est permise. C'est ce qui garantit que deux pompes doseuses ne tournent jamais ensemble.
-2. **Personne n'attend le réseau.** Le lecteur et le décideur passent avant le Wi-Fi. Un réseau lent ne retarde jamais l'arrêt d'une pompe.
+Détails : [carte de contrôle](../03_electrique/carte_de_controle/README.md) et [capteur](../05_logiciel/capteur_phec_modbus.md).
 
 ---
 
-## 4. Au démarrage
+## 3. Architecture logicielle
 
-Dans l'ordre, dès que le courant arrive :
+### 3.1 Séparation entre logique et matériel
 
-1. **Tout à l'arrêt.** Les 8 sorties sont coupées, avant même que le reste du programme commence.
-2. **Relire sa mémoire** : réglages, étalonnages, contenu des flacons, registre des doses.
-3. **Lire l'horloge**, si la machine en a une.
-4. **Chercher une dose interrompue.** Si une pompe tournait pendant la coupure, la dose est notée « incertaine ». Elle n'est **jamais** refaite.
-5. **Démarrer l'équipe** : le décideur, le lecteur, puis le Wi-Fi et la page web.
+Le programme (Arduino-ESP32, sur FreeRTOS) est divisé en deux couches :
 
-Le contrôle démarre donc avant le Wi-Fi, et ne l'attend pas.
+| Couche | Contenu | Dépendances |
+|---|---|---|
+| [`lib/hydro_core`](../05_logiciel/hydro-node/lib/hydro_core/src/) | Régulation, calcul des doses, registre, décodage Modbus, validation des réglages | Aucune : ni GPIO, ni horloge, ni mémoire flash. Le temps est passé en argument |
+| [`src`](../05_logiciel/hydro-node/src/) | Pilotes, tâches FreeRTOS, stockage, réseau | ESP-IDF, Arduino |
+
+Cette séparation rend la logique déterministe et testable sur un ordinateur, avec un temps simulé.
+
+### 3.2 Tâches
+
+| Tâche | Cœur | Priorité | Pile (octets) | Rôle |
+|---|:-:|:-:|--:|---|
+| `esp_timer` | système | système | — | Échéance de fin de dose |
+| `phec` | 1 | 5 | 5120 | Seule propriétaire de l'UART2. Une transaction Modbus par seconde |
+| `control` | 1 | 4 | 8192 | Seule propriétaire du moteur de régulation. Attend au plus 20 ms entre deux itérations |
+| `periph` | 1 | 2 | 3584 | Bus I²C : horloge DS3231, capteurs de niveau |
+| boucle Arduino | 1 | 1 | 8192 | Wi-Fi, console série, mises à jour |
+| `async_tcp` | 0 | 3 | 8192 | Serveur HTTP et WebSocket |
+| `mqtt` | 0 | 2 | 8192 | Publication vers un PC, si elle est activée |
+
+La mesure et la commande s'exécutent sur le cœur 1, la pile réseau sur le cœur 0. Les tâches `phec` et `control` sont inscrites au chien de garde.
+
+### 3.3 Communication entre tâches
+
+- **Passage de messages.** Les demandes de l'interface web atteignent la tâche `control` par une file de 8 éléments. Aucun gestionnaire HTTP ne modifie directement l'état de la régulation.
+- **Instantanés.** Chaque service publie son état dans [`shared_state`](../05_logiciel/hydro-node/src/shared_state.h), sous un mutex tenu brièvement. Les lecteurs travaillent sur une copie, et une lecture ne déclenche jamais d'acquisition.
+- **Accès exclusif aux sorties.** En marche normale, seul [`actuator_service`](../05_logiciel/hydro-node/src/actuator_service.cpp) écrit sur les GPIO de sortie, en section critique, à travers l'arbitre [`OutputArbiter`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_outputs.h). L'arbitre n'admet qu'une dose à la fois : l'exclusion mutuelle entre les pompes est garantie par la structure du programme, et non par une convention entre modules.
 
 ---
 
-## 5. Mesurer
+## 4. Chaîne de mesure
 
-Chaque seconde, l'ESP32 pose une question au capteur, et le capteur répond avec cinq nombres. Voici un vrai échange, enregistré le 2026-11-21 :
+### 4.1 Acquisition
 
-> **Question** : « Appareil 1, donne-moi tes 5 valeurs. »
-> **Réponse** : `906, 294, 208, 147, 191`
+Chaque seconde, la tâche `phec` lit cinq registres en une seule requête (fonction 0x03, registres 0x0000 à 0x0004). Les cinq grandeurs partagent donc le même instant de réception. Échange relevé le 2026-11-21, sur un capteur non étalonné :
 
-Le programme traduit :
+```
+Requête  01 03 00 00 00 05 85 C9
+Réponse  01 03 0A 03 8A 01 26 00 D0 00 93 00 BF 3D 9E      (47 ms plus tard)
+```
 
-| Nombre reçu | Calcul | Résultat |
+| Registre | Valeur brute | Conversion | Résultat |
+|:-:|:-:|---|---|
+| 0x0000 | 0x038A = 906 | ÷ 100 | pH 9,06 |
+| 0x0001 | 0x0126 = 294 | µS/cm (K = 1) | 0,294 mS/cm |
+| 0x0002 | 0x00D0 = 208 | ÷ 10, entier signé | 20,8 °C |
+| 0x0003, 0x0004 | 147 et 191 | ppm | TDS et salinité, affichés seulement |
+
+À 9600 bauds en 8N1, la requête (8 octets) et la réponse (15 octets) occupent la ligne environ 24 ms. Le délai de réponse maximal est de 300 ms, et le silence entre trames de 3,65 ms (3,5 caractères).
+
+### 4.2 Validation et conditionnement
+
+Une trame est acceptée seulement si son adresse, son code de fonction, sa longueur et son CRC-16 sont exacts. Elle traverse ensuite ces étages :
+
+| Étage | Critère | Valeur d'origine |
+|---|---|---|
+| Plage | Température du milieu | 0 à 60 °C |
+| Fraîcheur | Âge maximal d'une mesure | 3 s |
+| Stabilisation | Attente après une connexion ou un changement de réglage | 10 s |
+| Qualification | Lectures valides consécutives requises | 3 |
+| Filtrage | Médiane glissante | 3 échantillons |
+| Perte de liaison | Échecs consécutifs avant l'état hors ligne | 3 |
+
+La **médiane** rejette entièrement une valeur aberrante isolée, là où une moyenne la diluerait dans le résultat. Son coût est un retard d'un échantillon.
+
+L'EC, le TDS et la salinité restent indisponibles tant que l'opérateur n'a pas confirmé la constante de cellule *K*, qu'aucun registre ne fournit.
+
+### 4.3 Critère de stabilité
+
+Aucune correction n'est décidée en régime transitoire. Une fenêtre glissante de 120 s, entièrement couverte par des mesures fraîches, doit satisfaire deux conditions : une étendue (maximum − minimum) bornée, et une pente bornée, estimée par moindres carrés.
+
+| Grandeur | Étendue maximale | Pente maximale |
+|---|---|---|
+| pH | 0,05 | 0,02 par minute |
+| EC | 0,03 mS/cm | 0,02 mS/cm par minute |
+
+---
+
+## 5. Loi de commande
+
+Le régulateur est échantillonné, à seuil, avec **zone morte, temporisation et impulsions bornées**. Il n'est pas de type PID : sans modèle du procédé et avec un actionnement unidirectionnel, une action intégrale accumulerait pendant le temps mort une correction impossible à annuler.
+
+Deux boucles, pH et EC, partagent un même ordonnanceur de doses et s'activent séparément. Les décisions sont évaluées toutes les 30 s, l'EC en premier.
+
+### 5.1 Boucle de pH
+
+La consigne est un intervalle $[pH_{min},\ pH_{max}]$, fixé à $[5{,}6\ ;\ 6{,}0]$ à l'origine. À l'intérieur, la commande est nulle : le régulateur ne vise pas le centre. Une dose est émise si toutes ces conditions sont vraies, évaluées dans cet ordre :
+
+| # | Condition | Motif affiché sinon |
 |:-:|---|---|
-| 906 | ÷ 100 | **pH 9,06** |
-| 294 | en µS/cm | **conductivité 0,294 mS/cm** |
-| 208 | ÷ 10 | **20,8 °C** |
-| 147 et 191 | | TDS et salinité, affichés pour information |
+| 1 | Circulation commandée | circulation arrêtée |
+| 2 | Mesure valide, fraîche et qualifiée | mesure indisponible |
+| 3 | Mesure stable ([4.3](#43-critère-de-stabilité)) | attente de stabilité |
+| 4 | Temps de mélange de la dose précédente écoulé | attente après dose |
+| 5 | Écart maintenu hors de l'intervalle pendant 30 s | dans la plage |
+| 6 | Aucune dose de sens contraire depuis une heure | arrêt sur défaut |
+| 7 | Plafonds, impulsion et contenu du flacon admissibles | limite de dose atteinte, bouteille vide |
 
-(Le capteur n'était pas encore étalonné ce jour-là : ces nombres montrent le calcul, pas une vraie valeur de pH.)
+La condition 6 détecte un **cycle limite** : si une dose d'acide est suivie d'une demande de base, le gain de boucle est probablement trop élevé. La machine se met alors en défaut au lieu d'osciller.
 
-### Peut-on croire cette mesure ?
+**Règle de réglage.** Pour éviter ce cycle limite, l'effet d'une dose doit rester inférieur à la largeur de l'intervalle : $|\Delta pH| < pH_{max} - pH_{min}$. Comme le pouvoir tampon varie, il faut viser nettement moins et le vérifier par un essai.
 
-Une mauvaise mesure pourrait mener à une mauvaise dose. Chaque réponse passe donc quatre contrôles :
+### 5.2 Boucle d'EC
 
-1. **Est-elle intacte ?** Le capteur ajoute un code de vérification (CRC) à chaque réponse. S'il ne correspond pas, la réponse est jetée.
-2. **Est-elle possible ?** Une température hors de 0 à 60 °C, par exemple, est refusée.
-3. **Est-elle récente ?** Après 3 secondes, une mesure est considérée comme périmée.
-4. **Le capteur est-il installé dans ses habitudes ?** Après une connexion, le programme attend 10 secondes, puis 3 bonnes réponses de suite, avant de s'y fier.
+La consigne suit une **recette** : une suite d'au plus 8 phases, chacune définie par une durée, une consigne $EC^*$ et une proportion $a:b$. La phase active est déduite de l'âge de la session, en temps calendaire. La dernière consigne est maintenue indéfiniment.
 
-Enfin, le décideur n'utilise pas la dernière valeur seule, mais **celle du milieu parmi les trois dernières** (la médiane). Si on reçoit 5,9 · 9,4 · 5,9, il retient 5,9 : une valeur folle isolée ne compte pas.
+Une correction est déclenchée lorsque $EC < EC^* - 0{,}10$ mS/cm pendant 120 s. Au-dessus de $EC^* + 0{,}10$ mS/cm, la boucle le signale et n'agit pas.
 
----
+Le volume total, proportionnel au volume du réservoir, est réparti entre les deux solutions :
 
-## 6. Décider
+$$V = d \cdot V_{res} \qquad V_A = \frac{a}{a+b}\,V \qquad V_B = V - V_A$$
 
-Le programme surveille deux choses **indépendantes**, appelées **boucles** : une pour le pH, une pour la conductivité. On peut activer l'une, l'autre ou les deux.
+où $d$ est la dose par litre, en mL/L. Exemple pour $V_{res}$ = 60 L, $d$ = 0,5 mL/L et $a:b$ = 150:100 : $V$ = 30 mL, $V_A$ = 18 mL et $V_B$ = 12 mL. Une erreur sur $V_{res}$ se répercute proportionnellement sur toutes les doses.
 
-### La boucle de pH
+La paire est planifiée et vérifiée **en entier avant la première injection**. Si un plafond l'impose, les deux volumes sont réduits ensemble, pour conserver la proportion. Le temps de mélange de A sépare les deux injections. Une fois la paire engagée, l'atteinte de la consigne entre A et B n'annule pas B.
 
-On donne un **minimum** et un **maximum** (5,6 et 6,0 à l'origine). Entre les deux, le programme ne fait **rien**. Il ne cherche pas à atteindre le milieu : ce serait doser sans raison.
+### 5.3 Du volume au temps de marche
 
-Toutes les 30 secondes, il se pose ces questions, dans l'ordre. **Un seul « non » suffit pour ne rien faire**, et la page affiche la raison :
+Le volume est commandé en boucle ouverte, par la durée de marche :
 
-| # | Question | Si c'est non, la page affiche |
-|:-:|---|---|
-| 1 | La circulation est-elle en marche ? | circulation arrêtée |
-| 2 | La mesure est-elle fiable et récente ? | mesure indisponible |
-| 3 | Le pH est-il stable depuis 2 minutes ? | attente de stabilité |
-| 4 | L'attente après la dose précédente est-elle finie ? | attente après dose |
-| 5 | Le pH est-il hors de la plage depuis 30 secondes ? | dans la plage |
-| 6 | Les limites de dose sont-elles respectées ? | limite de dose atteinte |
+$$t = \frac{V}{Q} \qquad t_{min} \le t \le \min(t_{max},\ 300\ \text{s})$$
 
-Six « oui » : il verse **une** dose, de pH+ ou de pH− selon le besoin. Jamais les deux.
+- $Q$ est le débit étalonné de la pompe. Sans lui, aucune dose vers le réservoir n'est possible.
+- $t_{min}$ est la plus courte impulsion reproductible, à mesurer. En dessous, la dose est **refusée** et jamais arrondie vers le haut : cet arrondi créerait un surdosage systématique.
 
-**Le piège du yoyo.** Trop d'acide, puis trop de base, puis trop d'acide… Pour l'éviter, si le programme veut corriger dans le sens contraire moins d'une heure après la dernière dose de pH, il s'arrête et demande à un humain de regarder.
+### 5.4 Cadence
 
-### La boucle de conductivité
+Après l'arrêt d'une pompe, la séquence est : mélange (300 s), remise à zéro des fenêtres de décision, puis stabilité (120 s) et persistance de l'écart, évaluées en parallèle.
 
-Les besoins changent quand la plante grandit. On donne donc une **recette** : une liste de phases.
+| Boucle | Séquence | Période minimale entre corrections |
+|---|---|---|
+| pH | dose, 300 s, 120 s | ≈ 7 à 8 min |
+| EC | A, 300 s, B, 300 s, 120 s | ≈ 12 à 13 min |
 
-| Phase | Durée | Cible | Proportion A:B |
-|:-:|---|---|---|
-| 1 | 7 jours | 0,6 mS/cm | 1:1 |
-| 2 | 7 jours | 1,4 mS/cm | 150:100 |
-| 3 | 7 jours | 1,5 mS/cm | 1:1 |
-
-*(Exemple pour comprendre, pas un conseil de culture.)*
-
-Le programme compte les jours depuis le départ et change de phase tout seul. Après la dernière, il garde la dernière cible.
-
-Il ajoute des nutriments seulement si la conductivité reste **plus de 0,10 sous la cible pendant 2 minutes**. Si elle est trop **haute**, il ne peut rien faire : les nutriments ne se retirent pas. Il faut ajouter de l'eau à la main.
-
-### Combien ajouter ?
-
-On règle une dose **par litre d'eau**, et le programme multiplie par le volume du réservoir. Exemple avec 60 L, 0,5 mL/L et une proportion 150:100 :
-
-> 60 L × 0,5 mL/L = **30 mL** au total → **18 mL de A**, puis **12 mL de B**
-
-C'est pourquoi le volume du réservoir doit toujours être à jour. S'il est faux, toutes les doses le sont aussi.
+Si la stabilité n'est pas retrouvée 1200 s après la fin d'une dose, la machine passe en défaut.
 
 ---
 
-## 7. Doser
-
-Une pompe ne sait pas compter les millilitres. Elle tourne, ou elle ne tourne pas. Le programme transforme donc un volume en **durée** :
-
-> **durée = volume ÷ débit de la pompe**
-> Si une pompe débite 2 mL par seconde, 18 mL demandent 9 secondes.
-
-Le débit de chaque pompe se mesure une fois, avec une éprouvette. **Sans cette mesure, le programme refuse de doser** : il n'invente jamais un chiffre.
-
-Voici ce qui se passe pendant une dose :
+## 6. Exécution d'une dose
 
 ```mermaid
 sequenceDiagram
-    participant D as Décideur
-    participant R as Registre (mémoire)
-    participant G as Gardien des sorties
-    participant P as Pompe
-    D->>D: Vérifie toutes les limites
-    D->>R: « Je vais verser 18 mL de A »
-    Note over R: Écrit AVANT de démarrer
-    D->>G: Demande 9 secondes de pompe A
-    G->>P: Marche
-    Note over G,P: Le minuteur tourne dans l'ESP32
-    G->>P: Arrêt après 9 secondes
-    D->>R: « Versé 18 mL », flacon A mis à jour
+    participant C as control
+    participant F as Flash (partition ctrl)
+    participant A as actuator_service
+    participant T as esp_timer
+    C->>C: vérification des plafonds et de l'impulsion
+    C->>F: intention (volume réservé, flacon)
+    F-->>C: écriture confirmée
+    C->>A: startDose(pompe, durée)
+    A->>A: GPIO à 1, nouveau jeton
+    A->>T: échéance = durée
+    T->>A: échéance (jeton)
+    A->>A: GPIO à 0
+    A-->>C: durée de marche mesurée
+    C->>F: résultat (volume estimé, flacon)
 ```
 
-### Pourquoi écrire avant d'agir ?
+### 6.1 Journalisation préalable
 
-Imaginez une panne de courant au milieu d'une dose. Si la machine n'avait rien écrit, elle redémarrerait en pensant que rien n'a été versé, et doserait **une deuxième fois**. Comme l'intention est écrite d'abord, elle sait qu'une dose a peut-être eu lieu. Dans le doute, elle compte la dose entière et ne la refait pas.
+L'intention est écrite en mémoire non volatile **avant** la mise en marche, selon le principe du *write-ahead logging*. Si cette écriture échoue, la pompe ne démarre pas. Au redémarrage, une intention sans résultat est classée incertaine : son volume total reste compté dans les plafonds, et elle n'est jamais rejouée. La sémantique obtenue est « au plus une fois », ce qui convient à une action irréversible.
 
-### Les limites, l'une dans l'autre
+Le registre conserve les 8 dernières actions. Une action incertaine n'en est jamais évincée : elle attend qu'un opérateur indique le volume réellement versé. À 8 actions incertaines, toute nouvelle dose est refusée ([PO-32](../00_gestion_projet/points_ouverts.md)).
 
-| Limite | Qui la fixe |
-|---|---|
-| 300 secondes par dose | Le programme. Impossible à dépasser |
-| Minimum et maximum par dose | Vous, pour chaque flacon |
-| Maximum par heure, par 24 h et par session | Vous, pour chaque flacon |
-| Nombre de corrections de pH par 24 h | Vous |
+### 6.2 Arrêt de la pompe
 
-Une limite vide ne veut **pas** dire « illimité » : elle bloque le dosage automatique. Une dose trop petite pour être fiable est **refusée**, jamais arrondie vers le haut.
+1. Une échéance `esp_timer`, armée pour la durée de la dose, coupe la sortie.
+2. La tâche `control` vérifie cette échéance à chaque itération et coupe la sortie à son tour si la minuterie a échoué.
+3. Aucune durée supérieure à 300 s n'est acceptée à la planification.
+
+Chaque dose porte un **jeton**. Une échéance dont le jeton ne correspond pas à la dose en cours est ignorée : une minuterie périmée ne peut pas interrompre une dose plus récente.
+
+### 6.3 Plafonds cumulatifs
+
+Les volumes sont cumulés par pompe dans 25 compartiments horaires. Les plafonds glissants (1 h et 24 h) et le plafond de session sont vérifiés avant chaque dose. La durée d'une coupure de courant étant inconnue, tous les volumes antérieurs sont ramenés à la première heure du nouveau démarrage. Un plafond peut donc expirer trop tard, jamais trop tôt.
+
+Un plafond non renseigné **bloque** le dosage automatique : il n'est pas interprété comme une absence de limite.
 
 ---
 
-## 8. Attendre
+## 7. Machine à états et traitement des défauts
 
-Juste après une dose, le produit est encore concentré à un endroit. Mesurer trop tôt donnerait une fausse valeur, et une deuxième dose inutile. Après chaque dose, le programme impose donc :
+```mermaid
+stateDiagram-v2
+    state "Inactif" as I
+    state "Régulation" as R
+    state "Défaut" as D
+    state "Revue après redémarrage" as V
+    state "Session à l'arrêt" as S
+    [*] --> I: démarrage sans session
+    [*] --> V: démarrage avec session active
+    I --> R: Départ
+    R --> D: verrouillage, inversion, instabilité
+    D --> R: Départ, cause disparue
+    R --> I: Arrêter, ou défaut du capteur
+    D --> I: Arrêter
+    V --> S: Continuer
+    V --> I: Terminer ou Arrêter
+    S --> R: Départ
+    S --> I: Arrêter
+```
 
-1. **5 minutes de mélange** (réglable) ;
-2. puis **2 minutes de mesures stables** : le pH ne doit pas varier de plus de 0,05, ni la conductivité de plus de 0,03 mS/cm ;
-3. puis la mesure doit **rester** hors cible assez longtemps pour justifier une nouvelle dose.
+Dans le code, ces états sont les phases `idle`, `maintenance`, `fault_hold`, `recovery_hold` et `paused`. Si un défaut était en cours avant le redémarrage, **Continuer** ramène à l'état Défaut.
 
-Avec les réglages d'origine, cela donne au plus :
-
-| Correction | Déroulement | Temps minimum avant la suivante |
+| Événement | Réaction | Retour en service |
 |---|---|---|
-| pH | dose → 5 min → 2 min de stabilité | environ 7 à 8 minutes |
-| Nutriments | A → 5 min → B → 5 min → 2 min de stabilité | environ 12 minutes |
+| Capteur hors ligne, mesure périmée ou invalide | Arrêt de toutes les pompes doseuses, fin de la session, verrou conservé après un redémarrage | Acquittement, accepté seulement si le capteur est rétabli |
+| pH hors de [4,8 ; 6,8] | Défaut, session conservée | Correction manuelle, puis Départ |
+| Écart d'EC supérieur à 1,00 mS/cm | Défaut, session conservée | Idem |
+| Circulation arrêtée pendant une dose | Arrêt de la dose, défaut | Départ |
+| Inversion du sens de correction du pH | Défaut, session conservée | Réduction de la dose, puis Départ |
+| Échec d'écriture du registre | Aucune nouvelle dose | Stockage rétabli, puis Départ |
+| Redémarrage pendant une session | Pompes à l'arrêt, session retenue | Décision de l'opérateur |
 
-La machine est lente **exprès**. Elle corrige en plusieurs petites étapes, en vérifiant l'effet entre chacune. Si l'eau n'est toujours pas stable 20 minutes après une dose, elle s'arrête et le signale.
+- Un défaut suspend **toute** la session, y compris la boucle qui n'est pas en cause. Une boucle désactivée n'est pas surveillée.
+- Chaque reprise commence par un temps de mélange complet.
+- Les bornes de verrouillage du pH s'écartent automatiquement si l'intervalle choisi les dépasse.
+- La fraîcheur de la mesure est réévaluée à chaque itération de `control`, avec sa propre horloge. Un blocage de la tâche `phec` est donc détecté.
 
 ---
 
-## 9. Quand quelque chose va mal
+## 8. Persistance et reprise
 
-Le principe est toujours le même : **dans le doute, arrêter les pompes et le dire**.
+| Partition | Taille | Contenu |
+|---|--:|---|
+| `app0`, `app1` | 1,5 Mio chacune | Deux images du programme, pour revenir à la précédente si une mise à jour échoue |
+| `ctrl` | 64 Kio | Registre des doses, plafonds, flacons, session |
+| `cfg` | 32 Kio | Réglages, recettes, étalonnages |
+| `nvs` | 20 Kio | Mots de passe et données du pilote Wi-Fi |
 
-| Situation | Ce que fait le programme |
+Les enregistrements sont versionnés et protégés par un CRC-32. Un réglage est validé, puis écrit, **avant** de remplacer la copie en mémoire vive : une écriture ratée laisse l'ancien en vigueur. Un stockage illisible n'est jamais effacé automatiquement, et interdit le dosage.
+
+### 8.1 Deux références de temps
+
+| | Horloge monotone | Horloge calendaire |
+|---|---|---|
+| Source | `esp_timer_get_time()` | NTP, module DS3231 ou navigateur |
+| Propriétés | Croissante, repart de zéro à chaque démarrage | Peut être absente, ou corrigée par un saut |
+| Usage | Durée des doses, mélange, stabilité, plafonds | Horaires d'éclairage, phases de la recette, horodatage |
+
+Corriger l'heure ne peut ni prolonger une dose, ni raccourcir une attente.
+
+### 8.2 Séquence de démarrage
+
+1. Les huit sorties sont forcées à l'arrêt par un constructeur statique, avant `setup()`.
+2. Lecture du registre, de la configuration, puis de l'horloge.
+3. Classement des intentions sans résultat, et retenue de la session active.
+4. Création des tâches `control`, puis `phec`.
+5. Démarrage du Wi-Fi, du serveur web et de MQTT.
+
+La régulation est donc opérationnelle avant le réseau, et indépendamment de lui.
+
+---
+
+## 9. Interface réseau
+
+La page web est compressée et intégrée au programme. Elle ne charge aucune ressource externe.
+
+| Mécanisme | Réalisation |
 |---|---|
-| Le capteur ne répond plus | Toutes les pompes doseuses s'arrêtent, la session se termine et tout reste bloqué jusqu'à ce qu'on appuie sur **Acquitter**. Une seule réponse manquée ne suffit pas |
-| Le pH sort de 4,8 à 6,8 | Il arrête de doser : l'écart est trop grand pour de petites corrections |
-| La conductivité est à plus de 1,00 mS/cm de la cible | Idem |
-| La circulation s'arrête pendant une dose | La pompe doseuse s'arrête |
-| Un flacon est estimé vide | Il refuse la dose |
-| Deux clics sur le même bouton | Une seule dose : chaque demande a un numéro unique |
-| La page se ferme ou le Wi-Fi tombe | Rien ne change, la machine continue |
-| Panne de courant | Tout à l'arrêt au retour. Aucune dose n'est refaite, et le dosage automatique attend une décision humaine |
-| La mémoire ne peut plus être lue | Il mesure, mais ne dose plus |
+| État en direct | WebSocket, un document complet toutes les 2 s, 4 clients au plus. Repli sur l'interrogation HTTP |
+| Commandes | `POST` en JSON, transmises à la tâche `control` |
+| Idempotence | Chaque requête porte un `request_id`. Une répétition renvoie le résultat enregistré, sans nouvelle exécution |
+| Concurrence | Contrôle optimiste : une commande de conduite porte la révision affichée et est refusée (409) si l'état a changé. **Arrêter** en est exempté |
+| Redémarrage | Chaque requête vise un `boot_id`. Une commande émise avant un redémarrage est refusée |
+| Mémoire | Une réponse volumineuse est refusée (503) si elle laisse moins de 40 Kio libres |
 
-Les seuils de pH de ce tableau s'adaptent si on élargit la plage permise.
+**Connectivité.** Sans réseau enregistré, la machine ouvre son propre point d'accès dès le démarrage. Si le réseau enregistré est injoignable, elle l'ouvre après 10 s, tout en continuant ses essais (mode AP+STA).
 
-> **Protection présente mais inactive.** Le programme sait détecter une correction qui n'a aucun effet, ou l'effet contraire. Mais il faut d'abord lui dire quel effet attendre, et cette valeur n'est pas réglée. Aujourd'hui, ce contrôle ne fait donc rien ([PO-33](../00_gestion_projet/points_ouverts.md)).
+**Sécurité.** L'authentification de la page est désactivée à la compilation (`HYDRO_WEB_AUTH = 0`), et les échanges sont en HTTP. Le mot de passe d'origine du point d'accès est dérivé de l'adresse MAC par un algorithme public. La machine ne doit donc être reliée qu'à un réseau de confiance ([PO-30](../00_gestion_projet/points_ouverts.md)).
+
+**Journalisation.** Les mesures peuvent être publiées en MQTT (QoS 0), sans mise en attente ni retransmission. Le collecteur côté PC n'existe pas encore.
 
 ---
 
-## 10. Ce que la machine retient
+## 10. Vérification
 
-| Survit à une panne de courant | Est perdu |
+| Niveau | Portée | Résultat |
+|---|---|---|
+| Tests de la logique sur ordinateur | Régulation, doses, pannes, coupures, protocole, migrations | 208 cas sur 208 |
+| Tests de la page dans un navigateur, sur un simulateur | Parcours de l'opérateur | 57 parcours sur 57 |
+| Essais sur la machine (2026-11-21) | Liaison Modbus, Wi-Fi, page web | 122 réponses valides sur 122 |
+| **Non vérifié** | Pompes et relais avec ce programme, exactitude du capteur, réponse réelle du procédé | À faire |
+
+Le programme occupe environ 90 % d'une partition de 1,5 Mio, et 27 % de la mémoire vive en allocation statique.
+
+Ces tests démontrent que le code respecte ses spécifications, pas que les paramètres conviennent au procédé. Le [plan de tests](../07_tests/README.md) couvre ce second volet.
+
+---
+
+## 11. Limites connues
+
+| Limite | Conséquence | Piste |
+|---|---|---|
+| **Volume en boucle ouverte** | Une pompe désamorcée ou un tube percé n'est pas détecté | Capteur de débit, ou bilan par les capteurs de niveau |
+| **Contrôle de la réponse inactif** | Le code sait détecter une correction sans effet ou de sens contraire, mais ses seuils ne sont pas réglés ([PO-33](../00_gestion_projet/points_ouverts.md)) | Mesurer le gain du procédé par des doses d'essai |
+| **Compensation en température de l'EC non documentée** | Deux mesures à des températures différentes ne sont pas directement comparables | Essai d'une solution étalon à deux températures |
+| **Instrument unique** | Une panne supprime toutes les mesures, et un étalonnage erroné passe inaperçu | Contrôle périodique avec un appareil indépendant |
+| **Plage de l'EC** | Pleine échelle de 2,000 mS/cm avec K = 1, exactitude annoncée de ±0,02 mS/cm | Électrode K = 10, dix fois moins exacte en valeur absolue |
+| **Circulation commandée, non mesurée** | Une pompe de circulation bloquée n'est pas détectée | Détecteur de débit |
+| **Aucun historique embarqué** | Le graphique couvre au plus une heure, dans le navigateur | Collecteur MQTT sur PC |
+
+---
+
+## Repères dans le code
+
+| Sujet | Fichier |
 |---|---|
-| Réglages, recettes, étalonnages | Le graphique de la page web |
-| Contenu estimé des flacons | Les anciennes mesures : la machine ne les enregistre pas |
-| Registre des doses et plafonds | L'heure, sans horloge ni serveur de temps |
-| Date de début de la session | |
-| Choix des lumières et de la circulation | |
-
-Les plafonds par heure et par jour survivent aussi. Redémarrer la machine ne donne donc pas le droit de doser davantage.
-
-### Deux horloges
-
-La machine utilise deux notions du temps, exprès :
-
-- un **chronomètre**, qui part de zéro à chaque démarrage et ne s'arrête jamais. Il sert à tout ce qui touche à la sécurité : durée d'une dose, attentes, plafonds ;
-- un **calendrier**, qui donne la date et l'heure. Il sert seulement aux lumières, aux phases de la recette et aux dates envoyées au PC.
-
-Si quelqu'un change l'heure, ou si elle est fausse, les doses ne sont pas touchées.
-
----
-
-## 11. La page web et le réseau
-
-La page est rangée **dans** l'ESP32. Quand on l'ouvre, c'est la machine qui l'envoie. Rien ne vient d'Internet.
-
-- La machine envoie les nouvelles valeurs à la page toutes les **2 secondes**.
-- Quand on clique, la page envoie une **demande**. C'est le décideur qui accepte ou refuse. La page ne commande jamais une pompe elle-même.
-- Si deux personnes ont la page ouverte, une demande basée sur un état dépassé est refusée, sauf **Arrêter**, qui est toujours accepté.
-
-**Wi-Fi.** Sans réseau connu, la machine crée le sien. Si le réseau du local tombe, elle recrée le sien après 10 secondes. On peut donc toujours la joindre.
-
-**Envoi à un PC.** La machine peut publier ses mesures pour qu'un ordinateur les conserve. Cette partie est prête du côté de la machine, mais le programme du PC qui les recevrait n'existe pas encore.
-
----
-
-## 12. Où trouver quoi dans le code
-
-Le code est séparé en deux. C'est ce qui permet de le tester sans machine :
-
-- **la réflexion** ([`lib/hydro_core`](../05_logiciel/hydro-node/lib/hydro_core/src/)) : décisions et calculs. Aucun contact avec le matériel ;
-- **les muscles** ([`src`](../05_logiciel/hydro-node/src/)) : lire le capteur, allumer une sortie, gérer le Wi-Fi.
-
-| Je cherche… | Fichier |
-|---|---|
-| Les décisions de dosage | [`hc_engine.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_engine.cpp), fonction `decide` |
-| Le calcul des doses et de la proportion A:B | [`hc_dose.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_dose.cpp) |
-| Le registre des doses et les plafonds | [`hc_ledger.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_ledger.cpp) |
-| Le contenu des flacons | [`hc_inventory.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_inventory.cpp) |
-| La traduction des réponses du capteur | [`hc_phec.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_phec.cpp) |
-| Les valeurs d'origine de tous les réglages | [`hc_config.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_config.cpp), fonction `configDefaults` |
-| Le gardien des sorties | [`actuator_service.cpp`](../05_logiciel/hydro-node/src/actuator_service.cpp) et [`hc_outputs.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_outputs.cpp) |
-| Les numéros de broches | [`hardware_profile.h`](../05_logiciel/hydro-node/src/hardware_profile.h) |
-| L'ordre de démarrage | [`main.cpp`](../05_logiciel/hydro-node/src/main.cpp) |
-| La page web | [`web/app.js`](../05_logiciel/hydro-node/web/app.js) |
-
-En tout : environ 29 000 lignes pour le programme, 8 000 pour la page web et 7 500 de tests.
-
-Les broches, la compilation et l'installation sont décrites dans la [section logicielle](../05_logiciel/README.md).
-
----
-
-## 13. Ce qui est prouvé, et ce qui ne l'est pas
-
-| | |
-|---|---|
-| ✅ **Vérifié sur ordinateur** | 205 tests automatiques : décisions, calculs, pannes, coupures de courant simulées |
-| ✅ **Vérifié sur la machine** | Lecture du capteur, Wi-Fi, page web |
-| ⚪ **Pas encore vérifié** | Les pompes et les relais avec ce programme, l'étalonnage du capteur, et surtout l'effet réel des doses sur l'eau |
-
-Des tests réussis prouvent que le programme suit ses règles. Ils ne prouvent pas que les règles sont bonnes pour les plantes. C'est le but des [tests sur la machine](../07_tests/README.md).
+| Décisions de dosage | [`hc_engine.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_engine.cpp), `Engine::decide` |
+| Répartition A:B et temps de marche | [`hc_dose.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_dose.cpp) |
+| Registre et plafonds | [`hc_ledger.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_ledger.cpp) |
+| Contenu des flacons | [`hc_inventory.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_inventory.cpp) |
+| Filtrage et stabilité | [`hc_filter.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_filter.cpp) |
+| Protocole du capteur | [`hc_phec.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_phec.cpp) |
+| Arbitrage des sorties | [`hc_outputs.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_outputs.cpp) |
+| Valeurs d'origine des réglages | [`hc_config.cpp`](../05_logiciel/hydro-node/lib/hydro_core/src/hc_config.cpp), `configDefaults` |
+| Brochage | [`hardware_profile.h`](../05_logiciel/hydro-node/src/hardware_profile.h) |
+| Séquence de démarrage | [`main.cpp`](../05_logiciel/hydro-node/src/main.cpp) |
+| Page web | [`app.js`](../05_logiciel/hydro-node/web/app.js) |

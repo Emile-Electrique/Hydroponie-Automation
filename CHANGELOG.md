@@ -5,12 +5,13 @@ Changements importants de la **machine** et de sa documentation. Le récit déta
 ## En cours
 
 **Machine**
+- 2026-12-13 : page web, version `03e13018`, **à installer** : reprise d'une session après une coupure de courant, vérification des doses interrompues.
 - 2026-11-21 : deuxième carte programmée (`hydro-node2`), chaque machine a son nom.
 - 2026-11-20 : page web réorganisée, deux réservoirs, horloge DS3231 facultative.
 - 2026-11-17 : capteur PHEC 5-en-1 installé et lu en RS485 ([DEC-011](00_gestion_projet/registre_decisions.md)). Il remplace les deux capteurs analogiques.
 
 **Dépôt**
-- 2026-12-13 : [explication simple du programme](02_architecture/README.md) et [manuel d'utilisation](02_architecture/manuel_utilisation.md).
+- 2026-12-13 : [description de l'architecture](02_architecture/README.md) et [manuel d'utilisation](02_architecture/manuel_utilisation.md).
 - 2026-12-13 : code source du programme [`hydro-node`](05_logiciel/README.md) ajouté au dépôt.
 - 2026-12-13 : un seul projet actif, premier prototype archivé ([DEC-013](00_gestion_projet/registre_decisions.md)).
 - 2026-12-13 : ancienne section « architecture » supprimée, section logicielle réécrite à partir du code.

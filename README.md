@@ -17,7 +17,7 @@ Une machine qui prend soin de l'eau d'une culture hydroponique. Elle mesure le *
 |:-:|---|---|
 | 00 | [Gestion de projet](00_gestion_projet/README.md) | Feuille de route, équipe, décisions, points ouverts |
 | 01 | [Cahier des charges](01_cahier_des_charges/README.md) | Ce que la machine doit faire |
-| 02 | [Architecture](02_architecture/README.md) | Comment la machine fonctionne, en mots simples · [**Manuel d'utilisation**](02_architecture/manuel_utilisation.md) |
+| 02 | [Architecture](02_architecture/README.md) | Matériel, logiciel, loi de commande, sûreté · [**Manuel d'utilisation**](02_architecture/manuel_utilisation.md) |
 | 03 | [Électrique](03_electrique/README.md) | Carte de contrôle, câblage |
 | 04 | [Mécanique](04_mecanique/README.md) | Structure, modèles 3D |
 | 05 | [Logiciel](05_logiciel/README.md) | Le programme de la machine, ses broches, sa page web |

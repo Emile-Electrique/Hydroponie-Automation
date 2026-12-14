@@ -501,6 +501,10 @@
       why = 'Défaut capteur : le dosage a été arrêté. Acquittez-le une fois le capteur rétabli, puis Départ.';
     } else if (c.sensor_maintenance && c.sensor_maintenance !== 'none') {
       why = 'Capteur PHEC : ' + T('maint', c.sensor_maintenance) + ' — le dosage est bloqué.';
+    } else if (session.active && c.phase === 'recovery_hold') {
+      why = 'La machine a redémarré pendant la session : choisissez de la continuer ou de la terminer.';
+    } else if (session.active && c.phase === 'paused') {
+      why = 'Session conservée, dosage à l’arrêt : Départ la reprend à la même phase.';
     } else if (!session.active && !ph.enabled && !ec.enabled) {
       why = 'Aucune boucle choisie : touchez la carte pH ou EC du tableau de bord.';
     } else if (session.active && running) {
@@ -522,7 +526,9 @@
     const d = live();
     if (!d) { bar.hidden = true; return; }
     const alarms = (d.control && d.control.alarms) || [];
-    const blocking = alarms.filter((a) => !/bottle_low|inventory_uncertain/.test(a));
+    // Les doses à vérifier ont leur propre message, avec leur action.
+    const blocking = alarms.filter((a) => !/bottle_low|inventory_uncertain|uncertain_action/.test(a));
+    const toReview = uncertainDoses().length;
     const outputs = d.outputs || {};
     const fault = (d.sensors && d.sensors.fault) || {};
     let msg = null, kind = 'warn', action = null;
@@ -544,6 +550,13 @@
     } else if (d.sensors && d.sensors.outcome_unknown) {
       msg = 'Capteur PHEC : une écriture d’issue inconnue attend une décision (Capteur PHEC › Communication).';
       kind = 'bad';
+    } else if (recoveryPending()) {
+      msg = 'La machine a redémarré pendant une session. Aucune dose n’a été refaite ; le dosage automatique attend votre décision.';
+      action = 'recovery';
+    } else if (toReview >= DOSE_REGISTER_SIZE) {
+      msg = 'Registre de doses plein : ' + toReview + ' doses à vérifier. Toute nouvelle dose est refusée d’ici là.';
+      kind = 'bad';
+      action = 'doses';
     } else if (d.network && d.network.phase === 'unconfigured_ap' && !d.network.saved_network) {
       // Un nœud qui n'a encore aucun réseau : la première chose à faire, et
       // le plus souvent depuis un téléphone sur son point d'accès.
@@ -561,6 +574,9 @@
     } else if (blocking.length) {
       msg = blocking.map((a) => T('alarm', a)).join(' · ');
       kind = blocking.some((a) => /hard|sensor|ledger/.test(a)) ? 'bad' : 'warn';
+    } else if (toReview) {
+      msg = toReview === 1 ? 'Une dose est à vérifier.' : toReview + ' doses sont à vérifier.';
+      action = 'doses';
     }
     bar.hidden = !msg;
     if (msg) {
@@ -573,6 +589,7 @@
       btn.hidden = !action;
       btn.dataset.action = action || '';
       btn.textContent = action === 'net' ? 'Choisir un réseau…' : (action === 'k' ? 'Choisir K…' : action === 'reload' ? 'Recharger'
+        : action === 'recovery' ? 'Décider…' : action === 'doses' ? 'Vérifier…'
         : action === 'ack-id' ? 'Compris' : 'Acquitter');
     }
   }
@@ -583,6 +600,8 @@
     else if (a === 'net') openNetworkChooser();
     else if (a === 'k') openProfileEditor();
     else if (a === 'ack') ackSensorFault();
+    else if (a === 'recovery') openRecovery();
+    else if (a === 'doses') openDoseReview();
     else if (a === 'ack-id') { state.switchedFrom = null; renderAlert(); }
   }
 
@@ -919,6 +938,7 @@
     for (const b of bottles) updatePumpCard(b);
     renderReadiness();
     renderLoopEntry();
+    renderDoseReviewLine();
   }
 
   function buildPumpCard(b) {
@@ -2479,6 +2499,10 @@
       toast('Terminez ou annulez l’étalonnage du capteur avant le départ', true);
       return;
     }
+    // Après un redémarrage, le nœud refuse Départ tant que l'opérateur n'a pas
+    // décidé du sort de la session : la question est posée ici, au lieu d'un
+    // refus sans issue.
+    if (recoveryPending()) return openRecovery();
     const r = await operate('/api/control', { action: 'start' }, 'Session lancée');
     if (!r.ok && r.data && r.data.message && r.data.code === 'sensor_not_ready') toast(r.reason + ' — ' + r.data.message, true);
   }
@@ -2487,6 +2511,156 @@
   // se termine et la phase 1 est préparée pour le prochain Départ.
   async function stopSession() {
     await operate('/api/control', { action: 'stop' }, 'Session arrêtée');
+  }
+
+  // =========================================================================
+  //  Reprise après un redémarrage, et doses à vérifier
+  // =========================================================================
+  // Le registre du nœud garde huit actions (kLedgerRing, hc_ledger.h). Une
+  // action dont la quantité réelle est inconnue n'est jamais effacée d'elle-
+  // même : à huit, toute nouvelle dose est refusée (dose_ledger_capacity).
+  const DOSE_REGISTER_SIZE = 8;
+
+  function uncertainDoses() {
+    const d = live();
+    return (d && d.control && d.control.uncertain_actions) || [];
+  }
+
+  function recoveryPending() {
+    const d = live();
+    return !!(d && d.batch && d.batch.active && d.control && d.control.phase === 'recovery_hold');
+  }
+
+  function renderDoseReviewLine() {
+    const n = uncertainDoses().length;
+    $('#dose-review-line').hidden = n === 0;
+    if (n) {
+      $('#dose-review-summary').textContent = (n === 1 ? 'Une dose à vérifier' : n + ' doses à vérifier') +
+        ' : leur quantité réelle est inconnue. À ' + DOSE_REGISTER_SIZE + ', toute nouvelle dose est refusée.';
+    }
+  }
+
+  // Deux issues, et aucune ne démarre une pompe. « Continuer » garde la
+  // session, sa phase et ses plafonds ; Départ reste un geste à part.
+  function openRecovery() {
+    const d = live();
+    if (!recoveryPending()) return;
+    const c = d.control;
+    const phase = c.recipe_phase || {};
+    const ecOn = !!(loopOf('ec') || {}).enabled;
+    const n = uncertainDoses().length;
+    openOverlay('Reprendre la session', (body) => {
+      const kv = (k, v) => [h('dt', { text: k }), h('dd', { text: v })];
+      add(body,
+        h('p', { class: 'small', text: 'La machine a redémarré pendant cette session, par exemple après une coupure de courant. Les pompes doseuses sont à l’arrêt et aucune dose n’a été refaite.' }),
+        h('dl', { class: 'kv' },
+          kv('Recette', ecOn ? (phase.name || '—') : 'pH seul'),
+          ecOn ? kv('Phase', phase.unknown ? 'à confirmer' : String((phase.index | 0) + 1) + ' sur ' + (phase.count | 0)) : null,
+          kv('Âge de la session', isNum(d.batch.elapsed_s) ? elapsedText(d.batch.elapsed_s) : 'inconnu'),
+          kv('Doses à vérifier', String(n))),
+        ecOn && phase.unknown
+          ? h('div', { class: 'notice warn small', text: 'L’heure ou l’âge de la session est inconnu : la boucle EC attendra. Réglez l’heure dans Connectivité › Horloge.' })
+          : null,
+        n ? h('div', { class: 'row' },
+          h('span', { class: 'small grow', text: 'Une pompe tournait peut-être au moment de la coupure : vérifiez aussi le contenu du flacon.' }),
+          h('button', { class: 'small', type: 'button', id: 'recovery-review', onclick: () => openDoseReview() }, 'Vérifier les doses…')) : null,
+        h('p', { class: 'small', text: '« Continuer » conserve la session, sa phase et ses plafonds, sans démarrer de pompe : appuyez ensuite sur Départ.' }),
+        h('div', { class: 'row' },
+          h('span', { class: 'small grow', text: 'Terminer la session : le prochain Départ recommencera à la phase 1.' }),
+          h('button', { class: 'danger small', type: 'button', id: 'recovery-end', onclick: endAfterRecovery }, 'Terminer la session…')));
+    }, async () => {
+      const r = await operate('/api/control', { action: 'recovery_decision', decision: 'continue' },
+                              'Session conservée : appuyez sur Départ pour reprendre');
+      if (!r.ok) { overlayError(r.reason); return false; }
+      return true;
+    }, { saveLabel: 'Continuer la session', focus: '#recovery-review' });
+  }
+
+  async function endAfterRecovery() {
+    const ok = await confirmDialog('Terminer la session',
+      'La session et l’avancement de sa recette sont perdus. Réglages, flacons et plafonds sont conservés.', 'Terminer');
+    if (!ok) return;
+    const r = await operate('/api/control', { action: 'recovery_decision', decision: 'end_session' }, 'Session terminée');
+    if (r.ok) closeOverlay();
+    else overlayError(r.reason);
+  }
+
+  // Un amorçage ou une mesure de débit finit dans un récipient : rien n'est
+  // entré dans le réservoir et aucun plafond n'est concerné.
+  const intoVessel = (u) => u.kind === 'flow_calibration' || u.kind === 'test_pulse';
+
+  // La valeur proposée : au prorata du temps de marche quand il est connu, la
+  // quantité demandée entière sinon (le nœud la retient déjà par prudence).
+  function proposedMl(u) {
+    const asked = u.requested_ml;
+    if (!isNum(asked)) return 0;
+    if (!isNum(u.elapsed_on_ms) || !isNum(u.commanded_ms) || u.commanded_ms <= 0) return asked;
+    return Math.min(asked, Math.round(asked * Math.min(1, u.elapsed_on_ms / u.commanded_ms) * 10) / 10);
+  }
+
+  function openDoseReview() {
+    const list = uncertainDoses();
+    openOverlay('Doses à vérifier', (body) => {
+      add(body, h('p', { class: 'small', text: 'La machine ne sait pas combien ces actions ont réellement versé. Pour une dose, elle compte la quantité entière dans les plafonds jusqu’à votre vérification. Corriger ici ne change pas le contenu estimé du flacon (Nutriments › Remplir…).' }));
+      if (!list.length) {
+        add(body, h('p', { class: 'small', id: 'dose-review-empty', text: 'Aucune dose à vérifier.' }));
+        return;
+      }
+      add(body, h('div', { class: 'maint-list dose-review', id: 'dose-review-list' }, list.map(doseReviewRow)));
+    }, list.length ? async () => {
+      for (const row of $$('#dose-review-list .maint-item')) {
+        if (!(await row._validate())) return false;
+      }
+      return true;
+    } : null, { saveLabel: 'Tout valider' });
+  }
+
+  function doseReviewRow(u) {
+    const bottles = (live() && live().inventory && live().inventory.bottles) || [];
+    const b = bottles.find((x) => x.pump === u.actuator_instance);
+    const vessel = intoVessel(u);
+    const s = (ms) => fmt(ms / 1000, 1) + ' s';
+    const ran = isNum(u.elapsed_on_ms)
+      ? (isNum(u.commanded_ms) && u.elapsed_on_ms >= u.commanded_ms ? 'terminée en ' + s(u.elapsed_on_ms) + ', débit inconnu'
+        : 'arrêtée après ' + s(u.elapsed_on_ms) + (isNum(u.commanded_ms) ? ' sur ' + s(u.commanded_ms) : ''))
+      : 'coupée par un redémarrage, durée inconnue';
+    const input = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', style: 'max-width:90px',
+      value: fmt(proposedMl(u), 1), 'aria-label': 'Quantité réellement versée, en mL' });
+    const btn = h('button', { class: 'small', type: 'button' }, 'Valider');
+    const row = h('div', { class: 'maint-item', dataset: { action: u.action_id } },
+      h('div', {}, h('strong', { text: (b ? bottleName(b) + ' · ' : '') + pumpNo(u.actuator_instance) + ' · ' + T('kind', u.kind) }),
+        h('div', { class: 'small faint', text: (isNum(u.requested_ml) ? fmt(u.requested_ml, 1) + ' mL demandés · ' : '') + ran +
+          (vessel ? ' · dans un récipient, sans effet sur les plafonds' : '') })),
+      h('div', { class: 'row tight' }, vessel ? null : input, vessel ? null : h('span', { class: 'small', text: 'mL' }), btn));
+    row._validate = async () => {
+      const ml = vessel ? proposedMl(u) : numOf(input);
+      if (!isFinite(ml) || ml < 0 || (isNum(u.requested_ml) && ml > u.requested_ml)) {
+        overlayError('Entrez une quantité de 0 à ' + fmt(u.requested_ml, 1) + ' mL.');
+        input.focus();
+        return false;
+      }
+      overlayError('');
+      btn.disabled = true;
+      const r = await operate('/api/control', { action: 'reconcile', action_id: String(u.action_id), estimated_ml: ml }, 'Dose vérifiée');
+      if (!r.ok) { btn.disabled = false; overlayError(r.reason); return false; }
+      row.remove();
+      // La révision de contrôle vient de changer : la suivante est relue avant
+      // qu'une autre ligne puisse être envoyée.
+      await pollOnce();
+      return true;
+    };
+    const validateOne = async () => {
+      if (await row._validate() && !$('#dose-review-list .maint-item')) closeOverlay();
+    };
+    btn.addEventListener('click', validateOne);
+    // Entrée valide cette ligne seulement, jamais toute la liste.
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      validateOne();
+    });
+    return row;
   }
 
   // =========================================================================
@@ -5320,6 +5494,7 @@
     // Les deux seules commandes de session, ici et nulle part ailleurs.
     $('#btn-start').addEventListener('click', startSession);
     $('#btn-stop').addEventListener('click', stopSession);
+    $('#btn-dose-review').addEventListener('click', openDoseReview);
     // Le corps de la carte choisit la boucle ; l'engrenage ouvre ses réglages.
     // Les deux sont des boutons frères : l'événement de l'un n'atteint jamais
     // l'autre, et le clavier les atteint séparément.

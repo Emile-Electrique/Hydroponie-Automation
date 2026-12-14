@@ -388,6 +388,13 @@
       single_instrument_not_confirmed: 'confirmez qu’un seul capteur est raccordé',
       decision_not_confirmed: 'confirmez la décision', instrument_not_answering: 'le capteur ne répond pas',
       retired_command: 'commande retirée',
+      // Reprise après un redémarrage et doses à vérifier.
+      dose_ledger_capacity: 'registre de doses plein : vérifiez d’abord les doses interrompues',
+      dose_ledger_write_failed: 'registre de doses : écriture échouée',
+      not_in_recovery_hold: 'la session n’attend plus de décision',
+      action_not_uncertain: 'cette dose a déjà été vérifiée',
+      invalid_estimate: 'quantité refusée : de 0 à la quantité demandée',
+      reconcile_failed: 'la vérification n’a pas pu être enregistrée',
       link_ok: 'liaison correcte', settings_read: 'paramètres relus', verified: 'relecture conforme',
       write_acknowledged: 'écriture acquittée', not_applied: 'non appliqué', no_acknowledgement: 'aucun acquittement',
       outcome_unknown: 'issue inconnue', modbus_exception: 'exception Modbus', timeout: 'délai dépassé',

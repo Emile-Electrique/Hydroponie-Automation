@@ -24,6 +24,8 @@
 //   POST /mock/interrupt                     cut the finite action now
 //   POST /mock/refuse-dose?on=1              refuse the next finite actions
 //   POST /mock/identity?other=1|0            ANOTHER controller answers at this address (other=0: back)
+//   POST /mock/power-cut[?dose=1]            restart with the running session held for review (recovery_hold)
+//   POST /mock/uncertain?n=8                 n actions of unknown outcome in the dose register (8 = full)
 'use strict';
 
 const http = require('http');
@@ -81,6 +83,10 @@ function reset(keepManual) {
     latchedSince: new Array(8).fill(0),
     schedulesSuspended: prev ? prev.schedulesSuspended : false,
     review: prev ? prev.review : false,
+    // 'recovery_hold' after a restart during a session, 'paused' once the
+    // operator chose to continue, null otherwise (hc_engine.cpp opRecovery).
+    recovery: prev ? prev.recovery : null,
+    uncertain: prev ? prev.uncertain : [],
     recent: [],
     seq: 0,
     requests: new Map(),
@@ -529,8 +535,9 @@ function live() {
         remaining_days: !S.sessionActive || S.ageBasis === 'unresolved' || finalHold ? null : Math.max(0, acc - days),
         ratio_a: phase.effective_ratio_a, ratio_b: phase.effective_ratio_b, target_ms_cm: ecTarget,
       },
-      phase: S.running && S.sessionActive ? 'maintenance' : 'idle', prior_phase: 'maintenance',
-      action_state: 'ready', hold_reason: null, inhibitions, alarms: [], alarms_unacknowledged: [], commissioning_missing: [],
+      phase: S.sessionActive && S.recovery ? S.recovery : (S.running && S.sessionActive ? 'maintenance' : 'idle'), prior_phase: 'maintenance',
+      action_state: 'ready', hold_reason: S.sessionActive && S.recovery === 'recovery_hold' ? 'boot_recovery' : null, inhibitions,
+      alarms: S.uncertain.length ? ['uncertain_action_unreconciled'] : [], alarms_unacknowledged: [], commissioning_missing: [],
       mix_remaining_s: null, cooldown_remaining_s: waitLeft(), next_decision_s: S.running ? 12 : null, settle_elapsed_s: null,
       ec_wait_remaining_s: waitLeft('ec'), ph_wait_remaining_s: waitLeft('ph'),
       ec_persistence_s: CONFIG.objects.installation.ec_persistence_s,
@@ -541,7 +548,7 @@ function live() {
       ph_filtered: phec.control.ph, ec_filtered_ms_cm: phec.control.ec_ms_cm, ph_stable: true, ec_stable: true, ph_deviation_s: 0, ec_deviation_s: 0,
       ph_pulses_24h: 3, ineffective_count: 0, circulation_lease: false, dose_ledger_available: true,
       circulation_required: !!CONFIG.objects.installation.circulation_required,
-      response_checks: { ph_enabled: true, ec_enabled: false }, uncertain_actions: [],
+      response_checks: { ph_enabled: true, ec_enabled: false }, uncertain_actions: S.uncertain,
       boot_seq: S.bootSeq, action_results: S.actions,
     },
     batch: {
@@ -824,6 +831,7 @@ function handleWriteInner(url, body) {
     case '/api/manual-dose': {
       if (S.running) return [409, result(false, 'automatic_dosing_running')];
       if (PHEC.P.maintenance !== 'none') return [409, result(false, 'sensor_maintenance')];
+      if (S.uncertain.length >= 8) return [409, result(false, 'dose_ledger_capacity')];
       if (body.mode === 'calibrate' || body.mode === 'prime') {
         // Un essai chronométré dans une éprouvette : aucun débit requis, borné
         // par le contrôleur (1-60 s, amorçage 0,5-30 s) et par l'impulsion
@@ -898,6 +906,14 @@ function handleWriteInner(url, body) {
       // Départ : une nouvelle session, phase 1, déjà en marche. Un second clic
       // pendant qu'elle tourne ne crée rien.
       if (body.action === 'start') {
+        if (S.sessionActive && S.recovery === 'recovery_hold') return [409, result(false, 'recovery_decision_required')];
+        if (S.sessionActive && S.recovery === 'paused') {
+          const held = sensorRefusal();
+          if (held) return [409, result(false, held)];
+          S.recovery = null;
+          S.running = true;
+          return [200, result(true, 'running')];
+        }
         if (S.sessionActive) {
           S.running = true;  // jamais une session qui existe sans tourner
           return [200, result(true, 'already_running')];
@@ -924,6 +940,7 @@ function handleWriteInner(url, body) {
       // session se termine et la phase 1 est préparée.
       if (body.action === 'stop') {
         S.running = false;
+        S.recovery = null;
         if (S.activeDose) {
           const a = S.activeDose;
           const ch = OUTPUTS.findIndex((o) => o[0] === a.actuator_instance);
@@ -969,6 +986,30 @@ function handleWriteInner(url, body) {
         PHEC.P.faultCode = null;
         event('sensor_fault_acknowledged', null, false, 'latch_cleared_nothing_started');
         return [200, result(true, 'sensor_fault_cleared')];
+      }
+      if (body.action === 'recovery_decision') {
+        if (!S.sessionActive || S.recovery !== 'recovery_hold') return [409, result(false, 'not_in_recovery_hold')];
+        if (body.decision === 'continue') {
+          S.recovery = 'paused';
+          return [200, result(true, 'recovery_continue')];
+        }
+        if (body.decision !== 'end_session') return [400, result(false, 'invalid_decision')];
+        S.recovery = null;
+        S.sessionActive = false;
+        S.sessionStartMs = null;
+        S.sessionRecipeId = null;
+        event('batch_ended', null, false, 'ended_after_recovery_review');
+        return [200, result(true, 'session_ended')];
+      }
+      if (body.action === 'reconcile') {
+        const u = S.uncertain.find((x) => x.action_id === body.action_id);
+        if (!u) return [409, result(false, 'unknown_action')];
+        const v = body.estimated_ml;
+        if (typeof v !== 'number' || v < 0 || (u.requested_ml !== null && v > u.requested_ml)) return [409, result(false, 'invalid_estimate')];
+        S.uncertain = S.uncertain.filter((x) => x !== u);
+        S.reconciled = (S.reconciled || []).concat({ action_id: u.action_id, estimated_ml: v });
+        event('action_reconciled', u.actuator_instance, false, 'operator_estimate');
+        return [200, result(true, 'reconciled')];
       }
       if (body.action === 'pause' || body.action === 'resume') {
         return [400, result(false, 'retired_action')];
@@ -1345,6 +1386,33 @@ const server = http.createServer(async (req, res) => {
     S.livePeriodMs = Math.max(1000, Math.min(10000, Number(url.searchParams.get('ms') || 2000)));
     restartPush();
     return send(res, 200, { ok: true, period_ms: S.livePeriodMs });
+  }
+  if (req.method === 'POST' && url.pathname === '/mock/power-cut') {
+    // Comme ledgerRecoverAfterBoot() : la session est retenue, rien n'est rejoué.
+    if (url.searchParams.get('dose') === '1') {
+      S.uncertain = S.uncertain.concat({ action_id: String(S.nextActionId++), actuator_instance: 'pump-1', kind: 'ec_increment_a',
+        outcome: 'uncertain_after_reset', requested_ml: 18, reserved_ml: 18, commanded_ms: 9000, elapsed_on_ms: null });
+    }
+    reset(true);
+    S.running = false;
+    if (S.sessionActive) S.recovery = 'recovery_hold';
+    return send(res, 200, { ok: true, boot_id: S.bootId, recovery: S.recovery });
+  }
+  if (req.method === 'POST' && url.pathname === '/mock/uncertain') {
+    const n = Math.max(0, Math.min(8, Number(url.searchParams.get('n') || 0)));
+    S.reconciled = [];
+    S.uncertain = Array.from({ length: n }, (_, i) => {
+      // Alternance : une dose arrêtée en cours de route, et une mesure de
+      // débit terminée sur une pompe dont le débit était encore inconnu.
+      const base = { action_id: String(S.nextActionId++), actuator_instance: 'pump-' + (1 + (i >> 1)), outcome: 'interrupted' };
+      return i % 2 === 0
+        ? Object.assign(base, { kind: 'manual_addition', requested_ml: 10, reserved_ml: 10, commanded_ms: 5000, elapsed_on_ms: 2000 })
+        : Object.assign(base, { kind: 'flow_calibration', requested_ml: null, reserved_ml: null, commanded_ms: 10000, elapsed_on_ms: 10000 });
+    });
+    return send(res, 200, { ok: true, uncertain: S.uncertain.length });
+  }
+  if (req.method === 'GET' && url.pathname === '/mock/reconciled') {
+    return send(res, 200, { reconciled: S.reconciled || [] });
   }
   if (req.method === 'POST' && url.pathname === '/mock/interrupt') {
     if (S.activeDose) finishAction(S.activeDose, 'interrupted', Date.now() - S.activeDose.startedAt);

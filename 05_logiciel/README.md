@@ -5,7 +5,7 @@
 | **Code source** | [`hydro-node/`](hydro-node/) |
 | **Notes techniques détaillées** (en anglais) | [`hydro-node/README.md`](hydro-node/README.md) et [`hydro-node/docs/`](hydro-node/docs/) |
 | **Capteur** | [Câblage et protocole](capteur_phec_modbus.md) |
-| **Explication simple** | [Comment la machine fonctionne](../02_architecture/README.md) |
+| **Architecture** | [Matériel, tâches, loi de commande, sûreté](../02_architecture/README.md) |
 | **Mode d'emploi** | [Manuel d'utilisation](../02_architecture/manuel_utilisation.md) |
 
 Cette page résume le programme **qui tourne dans la machine** : `hydro-node` 0.1.0, code du 2026-11-21. En cas d'écart, **le code a raison** et cette page est à corriger.
@@ -89,7 +89,7 @@ Deux boucles **indépendantes**, qu'on choisit sur le tableau de bord avant de l
 | Panne du capteur | Toutes les pompes s'arrêtent, la session se termine et reste bloquée jusqu'à **Acquitter** |
 | Corrections sans effet | Arrêt prévu après 3 corrections inefficaces, mais **inactif** tant que l'effet attendu n'est pas réglé ([PO-33](../00_gestion_projet/points_ouverts.md)) |
 | Circulation | Exigée pour doser, par défaut |
-| Coupure de courant | Aucune dose n'est rejouée. Une dose interrompue est signalée comme incertaine. Une session en cours ne reprend pas seule ([PO-31](../00_gestion_projet/points_ouverts.md)) |
+| Coupure de courant | Aucune dose n'est rejouée. Une dose interrompue est signalée comme incertaine. Une session en cours attend une décision de l'opérateur |
 | Registre des doses | Chaque dose est inscrite en mémoire **avant** de démarrer la pompe |
 
 ## Éclairage et circulation
@@ -161,7 +161,12 @@ Avant de téléverser : couper l'alimentation des pompes et sauvegarder la mémo
 
 ### Le dépôt et la machine ont-ils le même code ?
 
-La page web affiche la version installée, par exemple `202611212015-6e3bb073`. Les 8 derniers caractères sont l'empreinte du code. La compilation affiche la même empreinte (`hydro-node build id`) : si elles sont identiques, le code l'est aussi. Le code importé ici est celui de `hydro-node2`, empreinte `6e3bb073`.
+La page web affiche la version installée, par exemple `202611212015-6e3bb073`. Les 8 derniers caractères sont l'empreinte du code. La compilation affiche la même empreinte (`hydro-node build id`) : si elles sont identiques, le code l'est aussi. Versions connues :
+
+| Empreinte | Où | Contenu |
+|---|---|---|
+| `6e3bb073` | Installée sur `hydro-node2` (2026-11-21) | Version importée à l'origine |
+| `03e13018` | **Dans ce dépôt, pas encore installée** | Page web : reprise après un redémarrage, vérification des doses interrompues |
 
 ### Ce qui n'a pas été importé
 

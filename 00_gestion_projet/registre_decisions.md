@@ -102,7 +102,7 @@ Une décision n'est jamais effacée : si on change d'avis, on ajoute une nouvell
 
 ## DEC-015 : Section « architecture » de retour, écrite à partir du code
 - **Contexte** : DEC-013 avait supprimé cette section, parce qu'elle décrivait un système imaginé.
-- **Décision** : la recréer avec deux documents en mots simples : [comment la machine fonctionne](../02_architecture/README.md) et le [manuel d'utilisation](../02_architecture/manuel_utilisation.md).
+- **Décision** : la recréer avec deux documents : l'[architecture du système](../02_architecture/README.md), pour un lecteur technique, et le [manuel d'utilisation](../02_architecture/manuel_utilisation.md), pour tout le monde.
 - **Conséquences** : chaque affirmation doit se vérifier dans le code ou dans la page web. Quand l'un des deux change, ces documents changent dans la même Pull Request.
 
 ---

@@ -141,6 +141,12 @@
         <button type="button" class="cog-btn" id="btn-loop"><span class="cog" aria-hidden="true">⚙</span><span>Boucle de contrôle</span></button>
         <span class="loop-summary small" id="loop-summary"></span>
       </div>
+      <!-- Les doses interrompues gardent une place dans le registre tant que
+           l'opérateur ne les a pas vérifiées. Absente quand il n'y en a pas. -->
+      <div class="card migration-line" id="dose-review-line" hidden>
+        <span class="grow small" id="dose-review-summary"></span>
+        <button type="button" class="small" id="btn-dose-review">Vérifier…</button>
+      </div>
     </section>
 
     <!-- ---------------- 3. Éclairage ---------------- -->

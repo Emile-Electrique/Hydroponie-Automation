@@ -16,6 +16,32 @@ a simulated node API that proves nothing about the firmware's own web server or 
 hardware**, **needs PC**. A live graph, a mock or a successful build is not evidence of physical
 operation or long-term reliability.
 
+## REC. Two ways out that the page did not offer (2026-12-13)
+
+Page only: `web/` (index, app, labels, styles). No controller, schema, setting or UI-contract change; the
+controller already accepted both decisions. **Built and tested on the development PC, not installed on any
+board.** Sources fingerprint `03e13018` (the installed build is `6e3bb073`).
+
+| Blocked state | Before | Now |
+| --- | --- | --- |
+| Restart during a session (`recovery_hold`) | Départ answered `recovery_decision_required` and the page had no way to decide; Arrêter was the only way out and lost the recipe phase | Alert « Décider… », and Départ opens the same window: **Continuer la session** (`recovery_decision: continue`, starts nothing; Départ then resumes the same session and phase) or **Terminer la session…** (confirmed) |
+| Dose register full: 8 actions of unknown outcome (`dose_ledger_capacity`) | Every dose, priming and calibration refused, with no way to review them | Alert and a line under Nutriments: **Vérifier…** lists each action with a proposed volume (pro rata of the measured ON time, the full request when unknown); **Valider** or **Tout valider** sends `reconcile` |
+
+| Evidence | Result |
+| --- | --- |
+| Host tests | **208/208**; 3 new in `test_engine`: a lockout resumes in place after a manual correction, continue after a power loss keeps the session and its phase, a full register is freed by one review |
+| Mock browser | **57/57** at 1366×768; 2 new checks (55/55 on the previous page the same day) |
+| Build | `esp32dev`: image 1,414,400 B, static RAM 88,800 B (27.1 %) |
+| Other | `gen_schemas.py --check` up to date; 52/52 adapter tests; 14/14 module tests; 42 routes, 0 shadowed |
+
+Found while testing, **not changed** (controller):
+
+* A priming or flow-calibration run that ends normally is recorded `interrupted` while the pump's flow is
+  still unknown (`ledgerRecordOutcome`). On a new unit, priming and measuring each of the four pumps once
+  fills the register. « Tout valider » is the way out until that rule changes.
+* `docs/hydroponics_control.md` §4.4 says a pH lockout does not stop EC. `enterFaultHold()` holds the whole
+  session: with pH locked out and EC 0.3 mS/cm under its target for an hour, no nutrient dose was given.
+
 ## UART. hydro-node2's swapped PHEC UART pins (2026-11-21)
 
 Implements `Reference/21-nov-update/Claude_Hydro_Node2_UART_Pin_Correction.md`. The operator found that

@@ -2018,6 +2018,7 @@
     // A healthy simulated sensor with no latch: every check starts from there.
     await fetch('/mock/phec?link=online&report=0&temp=&unknown=0', { method: 'POST' });
     await fetch('/mock/phec-unlatch', { method: 'POST' });
+    await fetch('/mock/uncertain?n=0', { method: 'POST' });
     await ensureStopped();
     // A freshly started node settles and qualifies its sensor first.
     await sensorReadyForStart();
@@ -2038,6 +2039,99 @@
   }
 
   // =========================================================================
+  // =========================================================================
+  //  Sortir d'un état bloqué : redémarrage pendant une session, registre plein
+  // =========================================================================
+  const overlayOpen = (re) => $('#dlg-overlay').open && re.test($('#overlay-title').textContent);
+
+  async function startFreshSession() {
+    await sensorReadyForStart();
+    $('#btn-start').click();
+    return waitFor(async () => ((await nodeState()).control || {}).dosing_running, 10000);
+  }
+
+  // Après une coupure, la page propose les deux issues. « Continuer » garde la
+  // session et ne démarre rien ; Départ la reprend. « Terminer » la ferme.
+  async function checkResumeAfterRestart() {
+    await prepare();
+    check(await startFreshSession(), 'pas de session à interrompre');
+    const before = (await nodeState()).batch.batch_id;
+    await fetch('/mock/power-cut?dose=1', { method: 'POST' });
+    check(await waitFor(() => !$('#alert-bar').hidden && /redémarré pendant une session/.test($('#alert-text').textContent), 12000),
+          'le redémarrage pendant une session n’est pas annoncé');
+    check(/Décider/.test($('#alert-action').textContent) && visible($('#alert-action')), 'aucun bouton « Décider… »');
+    check(/continuer ou de la terminer/.test($('#hdr-why').textContent), 'le bandeau ne dit pas ce qui est attendu');
+
+    // Départ pose la question au lieu d'un refus sans issue.
+    check(await sensorReadyForStart(), 'capteur pas prêt après le redémarrage');
+    $('#btn-start').click();
+    check(await waitFor(() => overlayOpen(/Reprendre la session/), 3000), 'Départ n’ouvre pas la reprise');
+    check(/Doses à vérifier\s*1/.test($('#overlay-body').innerText), 'la dose coupée n’est pas signalée : ' + $('#overlay-body').innerText.slice(0, 200));
+    $('#overlay-save').click();
+    check(await waitFor(async () => (await nodeState()).control.phase === 'paused', 5000), 'Continuer n’a pas été accepté');
+    await sleep(600);
+    let d = await nodeState();
+    check(!d.control.dosing_running, 'Continuer a démarré le dosage tout seul');
+    check(d.batch.active && d.batch.batch_id === before, 'la session a été remplacée');
+    check(await waitFor(() => /Session conservée/.test($('#hdr-why').textContent), 5000), 'le bandeau ne dit pas d’appuyer sur Départ');
+    check(await waitFor(() => !$('#btn-start').disabled, 3000), 'Départ est grisé alors que la session attend');
+    $('#btn-start').click();
+    check(await waitFor(async () => (await nodeState()).control.dosing_running, 8000), 'Départ n’a pas repris la session');
+    check((await nodeState()).batch.batch_id === before, 'Départ a créé une autre session');
+
+    // Terminer : une confirmation, puis plus de session.
+    await fetch('/mock/power-cut', { method: 'POST' });
+    check(await waitFor(() => !$('#alert-action').hidden && /Décider/.test($('#alert-action').textContent), 12000), 'deuxième coupure non annoncée');
+    $('#alert-action').click();
+    await waitFor(() => overlayOpen(/Reprendre la session/), 3000);
+    $('#recovery-end').click();
+    check(await waitFor(() => visible($('#dlg-overlay .cfg-confirm')), 2000), 'Terminer ne demande pas de confirmation');
+    check((await nodeState()).batch.active, 'la session est terminée avant la confirmation');
+    $('#dlg-overlay .cfg-confirm-ok').click();
+    check(await waitFor(async () => !(await nodeState()).batch.active, 5000), 'Terminer n’a pas fermé la session');
+    check(await waitFor(() => !$('#dlg-overlay').open, 3000), 'la fenêtre reste ouverte');
+    await fetch('/mock/uncertain?n=0', { method: 'POST' });
+  }
+
+  // Huit actions à vérifier bloquent toute dose : la page le dit, propose une
+  // quantité pour chacune, refuse l'impossible, et une seule suffit à débloquer.
+  async function checkDoseReview() {
+    await prepare();
+    await fetch('/mock/uncertain?n=8', { method: 'POST' });
+    check(await waitFor(() => !$('#alert-bar').hidden && /Registre de doses plein : 8/.test($('#alert-text').textContent), 8000),
+          'le registre plein n’est pas annoncé');
+    await showTab('nutrients');
+    check(visible($('#dose-review-line')), 'la ligne « doses à vérifier » manque dans Nutriments');
+    $('#btn-dose-review').click();
+    check(await waitFor(() => overlayOpen(/Doses à vérifier/), 3000), 'la liste ne s’ouvre pas');
+    const rows = () => $$('#dose-review-list .maint-item');
+    check(rows().length === 8, '8 lignes attendues, ' + rows().length + ' affichées');
+    const body = $('#overlay-body');
+    if (window.innerWidth >= 1000) check(body.scrollHeight <= body.clientHeight + 1, 'la liste de 8 doses défile (' + body.scrollHeight + ' > ' + body.clientHeight + ')');
+    // 10 mL demandés, pompe arrêtée à 2 s sur 5 : 4 mL proposés.
+    const first = rows()[0].querySelector('input');
+    check(first && first.value === '4,0', 'proposition au prorata : ' + (first && first.value));
+    check(!rows()[1].querySelector('input') && /sans effet sur les plafonds/.test(rows()[1].textContent), 'une mesure de débit demande une quantité');
+    first.value = '11';
+    rows()[0].querySelector('button').click();
+    await sleep(500);
+    check(/0 à 10,0 mL/.test($('#overlay-err').textContent), 'plus que la quantité demandée est accepté');
+    check((await nodeState()).control.uncertain_actions.length === 8, 'une valeur impossible a été envoyée');
+    // Entrée ne valide que sa ligne.
+    first.value = '3,5';
+    key('Enter', first);
+    check(await waitFor(async () => (await nodeState()).control.uncertain_actions.length === 7, 4000), 'Entrée n’a pas validé une seule ligne');
+    await sleep(500);
+    check(rows().length === 7, 'la ligne validée reste affichée');
+    const sent = (await (await fetch('/mock/reconciled')).json()).reconciled;
+    check(sent.length === 1 && sent[0].estimated_ml === 3.5, 'quantité envoyée : ' + JSON.stringify(sent));
+    $('#overlay-save').click();
+    check(await waitFor(async () => (await nodeState()).control.uncertain_actions.length === 0, 15000), 'Tout valider n’a pas vidé la liste');
+    check(await waitFor(() => !$('#dlg-overlay').open, 3000), 'la fenêtre reste ouverte');
+    check(await waitFor(() => $('#dose-review-line').hidden && !/à vérifier/.test($('#alert-bar').hidden ? '' : $('#alert-text').textContent), 5000),
+          'la page annonce encore des doses à vérifier');
+  }
+
   // =========================================================================
   //  Départ / Arrêter : une session existe exactement pendant qu'elle tourne
   // =========================================================================
@@ -2639,6 +2733,8 @@
     await test('une autre machine répond : tout est abandonné, rien n’est renvoyé', checkAnotherMachineAnswers);
     await test('Départ et Arrêter sans confirmation', checkNoModalForRoutineActions);
     await test('EC sans constante K : la raison et le réglage', checkEcWithoutElectrodeProfile);
+    await test('redémarrage pendant une session : continuer ou terminer', checkResumeAfterRestart);
+    await test('doses interrompues : vérifier, registre plein débloqué', checkDoseReview);
     const failed = results.filter((r) => !r.ok);
     for (const r of results) {
       if (r.ok) console.log('ok   ' + r.name);

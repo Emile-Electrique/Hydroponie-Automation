@@ -689,6 +689,8 @@ node, and never install it over a system whose stored configuration you need.
 | EC never doses | EC above the phase target: nutrients cannot lower it. Check the phase's target and the reservoir volume |
 | `phase_timing_unknown` | The session's age cannot be established. Either the clock is invalid — set it in Connectivité, including from the browser — or the session was started without a clock and the node lost power since, in which case Réservoir offers « Âge de la session… ». The phase is never guessed |
 | « âge à confirmer » on the session card | The node cannot know how long it was without power. Enter the session's age in days; the recipe phase follows from it |
+| « La machine a redémarré pendant une session » | « Décider… »: **Continuer la session** keeps the session, its phase and budgets and starts nothing; then Départ. **Terminer la session…** ends it |
+| « Registre de doses plein » / `dose_ledger_capacity` | Eight actions of unknown outcome are waiting: « Vérifier… » (also under Nutriments), correct the volumes if you know them, then « Tout valider » |
 | Bottle shows « incertain » | The pump ran without a calibrated rate, a run was cut by a reset, or consumption exceeded the estimate: correct the quantity in that card's settings |
 | `dose_ledger_unavailable` | Control storage unavailable or unreadable: `storage-init-control CONFIRM` (dosing stays inhibited until then) |
 | Collector « aucun battement récent » or « état inconnu » | The PC collector is not running or does not publish its heartbeat yet ([pc_integration/](pc_integration/)); broker ACL |
