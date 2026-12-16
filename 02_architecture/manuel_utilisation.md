@@ -177,6 +177,15 @@ Toutes ces cases sont **obligatoires** : une case vide bloque le dosage automati
 
 *Réservoir → Solution nutritive → Volume actuel (L) → Enregistrer*. Toutes les doses sont calculées à partir de ce nombre.
 
+**Avec un capteur de niveau** (hydro-node2), la machine mesure elle-même le volume, une fois le capteur étalonné :
+
+1. *Réservoir → Solution nutritive → Étalonner*.
+2. Avec une quantité d'eau connue dans le réservoir, attendre que la lecture passe au vert, puis **Capturer** et inscrire les litres.
+3. Ajouter ou retirer de l'eau, d'au moins 1 cm de hauteur, et refaire la même chose pour le second repère.
+4. **Enregistrer**. La carte affiche alors le volume en litres.
+
+Tant que le capteur n'est pas étalonné, la carte n'affiche que la distance, et le dosage automatique attend.
+
 ### Étape 9 : remplir et déclarer les flacons
 
 Vider l'eau des essais, remplir avec les vrais produits, amorcer les tubes, puis *Nutriments → Remplir…* pour indiquer ce que contient chaque flacon. La capacité se règle dans *Réglages → Flacon*.
@@ -235,7 +244,7 @@ Il est normal que **rien ne se passe pendant plusieurs minutes**. La machine att
 ### Ajouter de l'eau
 
 1. Ajouter l'eau dans le réservoir.
-2. **Tout de suite après**, inscrire le nouveau volume dans *Réservoir → Volume actuel (L)*.
+2. **Tout de suite après**, inscrire le nouveau volume dans *Réservoir → Volume actuel (L)*. Avec un capteur de niveau étalonné, il n'y a rien à inscrire : le volume suit le capteur.
 
 Un volume faux donne des doses fausses.
 
@@ -265,6 +274,8 @@ Attendre ensuite la fin du temps de mélange avant une autre dose de la même bo
 | **Forcer OFF** | Éteint, jusqu'à ce qu'on appuie sur **Schedule** |
 
 > Une lumière forcée **le reste**, même après un redémarrage. Penser à revenir à **Schedule**.
+
+Sous chaque lumière, la case **Relais branché sur R2** (ou **R3**) dit si un relais est réellement branché sur cette sortie, dans **cette** machine. Si rien n'y est branché (c'est le cas sur hydro-node2), décocher la case : la lumière affiche *Non branchée* et reste éteinte. La recocher remet les heures enregistrées.
 
 Une heure de fin plus petite que l'heure de début passe minuit : de 20:00 à 06:00, par exemple.
 
@@ -360,7 +371,7 @@ L'état affiche « arrêt sur défaut ». La culture n'est **pas** perdue. Ne pa
 |---|---|
 | La page ne s'ouvre pas | Chercher le Wi-Fi de la machine et ouvrir `http://192.168.4.1/` |
 | « Mot de passe refusé » | Le réseau précédent est conservé. Réessayer |
-| Une lumière ne s'allume pas | Regarder si elle est forcée à OFF. Si la page affiche *Horloge indisponible*, régler l'heure |
+| Une lumière ne s'allume pas | Regarder si elle est forcée à OFF, ou affichée *Non branchée* (cocher **Relais branché**). Si la page affiche *Horloge indisponible*, régler l'heure |
 | **Injecter** est grisé | La raison est écrite sur la carte : culture en marche, autre pompe active, débit inconnu… |
 | La conductivité ne s'affiche pas | Confirmer la constante K (étape 2) |
 | La conductivité reste à 2,000 | L'eau dépasse ce que l'électrode peut mesurer. Diluer |

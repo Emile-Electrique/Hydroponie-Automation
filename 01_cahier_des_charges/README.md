@@ -17,13 +17,13 @@ Les cibles marquées *(à valider)* sont des propositions, à confirmer en équi
 | EF-05 | Commander 4 pompes doseuses séparément | Volume demandé ±5 % *(à valider)* | ✅ | TEST-08 |
 | EF-06 | Suivre le temps de marche de chaque pompe et le contenu estimé de son flacon | | ✅ | TEST-08 |
 | EF-07 | Commander la pompe de circulation | Marche ou arrêt | ✅ sans horaire | TEST-04 |
-| EF-08 | Commander 2 lumières, chacune avec son horaire quotidien | Tout éclairage horticole 120 V | ✅ | TEST-04 |
+| EF-08 | Commander 2 lumières, chacune avec son horaire quotidien | Tout éclairage horticole 120 V | ✅ (hydro-node ; hydro-node2 n'a pas de relais de lumière) | TEST-04 |
 | EF-12 | Enregistrer les mesures et les doses dans une archive | Export possible | 🟡 publication en direct seulement | TEST-11 |
 | EF-13 | Offrir une page web : mesures, réglages, diagnostic | Téléphone et ordinateur, sans Internet | ✅ | TEST-10 |
 | EF-14 | Conserver les étalonnages et les réglages après une coupure | | ✅ | TEST-02 |
 | EF-16 | Corriger automatiquement le pH, entre un minimum et un maximum | | ✅ | TEST-14 |
 | EF-17 | Corriger automatiquement la conductivité, selon une recette par phases | | ✅ | TEST-14 |
-| EF-18 | Connaître le volume du réservoir | Saisi à la main ou mesuré | ✅ capteurs pas installés | |
+| EF-18 | Connaître le volume du réservoir | Saisi à la main ou mesuré | ✅ saisi ; 🟡 mesuré sur hydro-node2 (VL53L0X), étalonnage à faire | |
 
 Retirées : EF-09 (ventilateur), EF-10 (écran en façade), EF-11 (serveur de supervision, remplacé par la page web de la machine) et EF-15 (fusionnée avec EF-08).
 

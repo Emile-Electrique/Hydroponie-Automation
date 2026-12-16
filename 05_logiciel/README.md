@@ -8,7 +8,7 @@
 | **Architecture** | [Matériel, tâches, loi de commande, sûreté](../02_architecture/README.md) |
 | **Mode d'emploi** | [Manuel d'utilisation](../02_architecture/manuel_utilisation.md) |
 
-Cette page résume le programme **qui tourne dans la machine** : `hydro-node` 0.1.0, code du 2026-11-21. En cas d'écart, **le code a raison** et cette page est à corriger.
+Cette page résume le programme **qui tourne dans la machine** : `hydro-node` 0.1.0, code du 2026-12-16. En cas d'écart, **le code a raison** et cette page est à corriger.
 
 ## En bref
 
@@ -22,10 +22,10 @@ flowchart LR
     CONV -->|"UART2"| ESP["ESP32<br/>hydro-node"]
     ESP -->|"4 MOSFET, 12 V"| P["Pompes doseuses<br/>P1 à P4"]
     ESP -->|"relais"| C["Circulation"]
-    ESP -->|"2 relais"| L["Lumières 1 et 2"]
+    ESP -->|"0 à 2 relais<br/>selon la machine"| L["Lumières 1 et 2"]
     ESP <-->|"Wi-Fi"| NAV["Page web<br/>téléphone ou ordinateur"]
     ESP -.->|"MQTT, facultatif"| PC["Journalisation<br/>sur un PC"]
-    OPT["Horloge DS3231 et<br/>capteurs de niveau<br/>facultatifs"] -.-> ESP
+    OPT["Horloge DS3231 et<br/>capteurs de niveau<br/>(VL53L0X sur hydro-node2)"] -.-> ESP
 ```
 
 ## Broches
@@ -40,11 +40,11 @@ Source : [`src/hardware_profile.h`](hydro-node/src/hardware_profile.h). La colon
 | Pompe doseuse **P4** | 16 | J1, marquée **P2** |
 | Sortie MOSFET libre, sans charge | 17 | J1, marquée **P1** |
 | Relais de circulation | 25 | J8, R1 |
-| Relais de lumière 1 | 26 | J8, R2 |
-| Relais de lumière 2 | 27 | J8, R3 |
+| Relais de lumière 1 | 26 | J8, R2. **Rien de branché sur hydro-node2** |
+| Relais de lumière 2 | 27 | J8, R3. **Rien de branché sur hydro-node2** |
 | Capteur PHEC : émission et réception | 23 et 18 | J8 |
 | I²C : SDA et SCL (horloge, niveau) | 21 et 22 | J8 |
-| Capteurs de niveau VL53L0X : XSHUT | 19 et 33 | J8 |
+| Capteurs de niveau VL53L0X : XSHUT | 19 et 33 | J8 : 19 = RST, 33. Sur hydro-node2 : SDA sur R4, SCL sur DC, XSHUT sur RST ([branchement](../03_electrique/schemas_de_branchement/capteur_vl53l0x.md)) |
 | Capteurs de niveau HC-SR04 : TRIG et ECHO | 13 et 35, 14 et 33 | 13, 14 et 35 ne sont sur aucune borne |
 | Console série | 1 et 3 | J2 et USB |
 | Anciennes entrées analogiques, **non lues** | 32 et 34 | J8 |
@@ -95,6 +95,7 @@ Deux boucles **indépendantes**, qu'on choisit sur le tableau de bord avant de l
 ## Éclairage et circulation
 
 - **Lumières 1 et 2** : un horaire quotidien chacune, avec `Forcer ON`, `Schedule` et `Forcer OFF`. Un forçage dure jusqu'à ce qu'on le retire. Sans heure valide, une lumière à l'horaire reste éteinte.
+- **Câblage propre à chaque machine** : la carte de chaque lumière a une case « Relais branché sur R2 / R3 ». Décochée, la sortie reste à l'arrêt, son horaire est ignoré et elle ne peut pas être forcée. hydro-node a ses deux relais. hydro-node2 n'en a aucun, et ses deux lumières sont déclarées non branchées. Le réglage est enregistré dans la machine (configuration format 11).
 - **Circulation** : marche ou arrêt, choisi à la main. Il n'y a pas d'horaire.
 
 ## Page web
@@ -166,7 +167,8 @@ La page web affiche la version installée, par exemple `202611212015-6e3bb073`. 
 | Empreinte | Où | Contenu |
 |---|---|---|
 | `6e3bb073` | Installée sur `hydro-node2` (2026-11-21) | Version importée à l'origine |
-| `03e13018` | **Dans ce dépôt, pas encore installée** | Page web : reprise après un redémarrage, vérification des doses interrompues |
+| `03e13018` | Jamais installée | Page web : reprise après un redémarrage, vérification des doses interrompues |
+| `044fbffc` | **Installée sur `hydro-node2` (2026-12-16)**, dans ce dépôt | Le contenu de `03e13018`, plus : câblage des lumières propre à chaque machine, capteur VL53L0X qui redémarre correctement, mesure à 200 ms |
 
 ### Ce qui n'a pas été importé
 
@@ -177,7 +179,7 @@ Dans les notes et les tests, les adresses MAC, les adresses locales et le nom du
 
 ## État de la mise en service
 
-Relevé dans les notes de validation du code, au 2026-11-21. À mettre à jour après chaque test sur la machine.
+Relevé dans les notes de validation du code, au 2026-12-16. À mettre à jour après chaque test sur la machine.
 
 | Élément | État |
 |---|---|
@@ -188,4 +190,5 @@ Relevé dans les notes de validation du code, au 2026-11-21. À mettre à jour a
 | Sorties, pompes et relais | ⚪ Jamais testés avec ce programme |
 | Débit des pompes | ⚪ À mesurer |
 | Horloge DS3231 | 🔴 Non détectée sur le bus I²C ([PO-28](../00_gestion_projet/points_ouverts.md)) |
-| Capteurs de niveau | ⚪ Pas installés |
+| Capteur de niveau VL53L0X (hydro-node2) | 🟡 Branché et lu : environ 303 mm, écart-type 0,9 mm. Étalonnage sur la cuve à faire |
+| Câblage des lumières (hydro-node2) | ✅ R2 et R3 déclarés non branchés, sorties maintenues à l'arrêt |

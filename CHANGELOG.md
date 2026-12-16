@@ -5,7 +5,8 @@ Changements importants de la **machine** et de sa documentation. Le récit déta
 ## En cours
 
 **Machine**
-- 2026-12-13 : page web, version `03e13018`, **à installer** : reprise d'une session après une coupure de courant, vérification des doses interrompues.
+- 2026-12-16 : version `044fbffc`, installée sur `hydro-node2`. Capteur de niveau VL53L0X lu sur la solution nutritive ([branchement](03_electrique/schemas_de_branchement/capteur_vl53l0x.md)) : il redémarre correctement après un changement de réglage, et sa mesure est trois fois moins bruitée. Les relais de lumière R2 et R3 se déclarent branchés ou non pour chaque machine : hydro-node2 n'en a aucun.
+- 2026-12-13 : page web, version `03e13018` : reprise d'une session après une coupure de courant, vérification des doses interrompues. Incluse dans `044fbffc`.
 - 2026-11-21 : deuxième carte programmée (`hydro-node2`), chaque machine a son nom.
 - 2026-11-20 : page web réorganisée, deux réservoirs, horloge DS3231 facultative.
 - 2026-11-17 : capteur PHEC 5-en-1 installé et lu en RS485 ([DEC-011](00_gestion_projet/registre_decisions.md)). Il remplace les deux capteurs analogiques.

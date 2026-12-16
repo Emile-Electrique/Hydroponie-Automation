@@ -874,6 +874,13 @@ browser and the PC never decide when a light switches.
 * The override is persisted with the schedule, so it survives the safe reboot lifecycle. Fault
   protections still apply: no override bypasses an actual hardware fault, and restoring
   configuration never bypasses emergency-stop handling. A change applies to one light only.
+* **Wiring, per machine (configuration format 11).** Each light also says whether a relay is wired
+  to its output on *this* machine (`schedule.lightN.connected`; hydro-node has both, hydro-node2
+  neither). An unwired light is held OFF whatever its schedule or override says, cannot be forced
+  (the override is refused), and is reported `connected:false` with source `not_connected`.
+  Declaring it unwired releases a stored override; its times are kept for the day a relay is wired
+  again. The Éclairage card shows « Non branchée » and the switch « Relais branché sur R2 / R3 »
+  (`docs/hardware_baseline.md` §3.3).
 
 **Circulation** (GPIO25) is a direct operator ON/OFF selection. There is no circulation schedule, no
 delayed start and no dosing lease; the retired scheduler is disabled so it cannot silently undo a

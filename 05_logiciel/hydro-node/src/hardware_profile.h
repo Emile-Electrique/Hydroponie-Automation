@@ -24,6 +24,16 @@
 // not offered as a direction pin because the old EC circuitry may still be
 // attached to it. See docs/hardware_baseline.md for the bus wiring.
 //
+// GPIO26 / GPIO27 (board terminals R2 / R3) differ per machine (2026-12-16):
+// on hydro-node they switch the two light relays (120 V loads through SSRs);
+// on hydro-node2 nothing is wired to them, and the VL53L0X level sensor sits
+// on the neighbouring terminals R4 (GPIO21, SDA), DC (GPIO22, SCL) and RST
+// (GPIO19, XSHUT). The firmware is the same: each machine's saved
+// configuration says whether a relay is wired to each light output
+// (schedule.lightN.connected, configuration format 11). An unwired light is
+// held OFF and reported as not connected. R1 (GPIO25) is the circulation pump
+// SSR on both.
+//
 // GPIO17 (operator clarification, revision 2.1): an unused MOSFET gate output,
 // same polarity as P1..P4, initialized OFF, instance spare-mosfet-0. It is not
 // an EC ground/power switch and not a fifth nutrient pump.

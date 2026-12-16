@@ -129,7 +129,7 @@
   const live = () => state.live;
   // Le contrat de données entre cette page et le micrologiciel (app_config.h,
   // kUiContract). Différent : la page vient d'un cache périmé.
-  const UI_CONTRACT = 10;
+  const UI_CONTRACT = 11;
   const cfgObj = (name) => (state.config && state.config.objects ? state.config.objects[name] : null);
 
   // =========================================================================
@@ -1543,12 +1543,21 @@
     lights.forEach((l, i) => updateLightCard(l, i));
   }
 
+  // Bornes de la carte (J8) des deux relais de lumière. Une machine peut n'en
+  // avoir aucun : hydro-node2 n'utilise ni R2 ni R3 (configuration format 11).
+  const LIGHT_TERMINALS = ['R2', 'R3'];
+
   function buildLightCard(l, index) {
     const card = h('article', { class: 'card light-card', dataset: { light: String(index + 1) } });
-    add(card, 
+    const wired = h('input', { type: 'checkbox', class: 'wired' });
+    wired.addEventListener('change', () => setLightWired(index, wired.checked, wired));
+    add(card,
       h('div', { class: 'head row' },
         h('strong', { class: 'grow', text: 'Lumière ' + (index + 1) }),
         h('span', { class: 'pill state' })),
+      h('div', { class: 'small faint unwired-note', hidden: true,
+        text: 'Aucun relais n’est branché sur cette sortie de cette machine : elle reste à l’arrêt, et son horaire est ignoré.' }),
+      h('div', { class: 'wired-only' },
       h('div', { class: 'times' },
         h('div', { class: 'field' }, h('label', { for: 'l' + index + '-on', text: 'Heure ON' }),
           h('input', {
@@ -1568,7 +1577,9 @@
         h('button', { class: 'small force-on', type: 'button', onclick: () => forceLight(index, 'force_on') }, 'Forcer ON'),
         h('button', { class: 'small apply', type: 'button', onclick: () => applyLight(index) }, 'Schedule'),
         h('button', { class: 'small force-off', type: 'button', onclick: () => forceLight(index, 'force_off') }, 'Forcer OFF')),
-      h('div', { class: 'small faint source' }),
+      h('div', { class: 'small faint source' })),
+      h('label', { class: 'switch wiring' }, wired,
+        h('span', { class: 'small', text: 'Relais branché sur ' + LIGHT_TERMINALS[index] + ' (GPIO' + l.gpio + ')' })),
     );
     // Entrée applique l'horaire de cette lumière, sans toucher à l'autre.
     for (const cls of ['.on', '.off']) {
@@ -1588,9 +1599,17 @@
     if (document.activeElement !== on) on.value = l.on || '';
     if (document.activeElement !== off) off.value = l.off || '';
 
+    // Une sortie sans relais sur cette machine : ni heures ni forçage, rien
+    // qu'elle pourrait commander. La case dit ce qui est câblé.
+    const connected = l.connected !== false;
+    card.querySelector('.wired-only').hidden = !connected;
+    card.querySelector('.unwired-note').hidden = connected;
+    const wired = card.querySelector('.wired');
+    if (!wired.disabled) wired.checked = connected;
+
     const st = card.querySelector('.state');
-    st.textContent = l.commanded_on ? 'ON' : 'OFF';
-    st.className = 'pill state ' + (l.commanded_on ? 'ok' : '');
+    st.textContent = !connected ? 'Non branchée' : (l.commanded_on ? 'ON' : 'OFF');
+    st.className = 'pill state ' + (connected && l.commanded_on ? 'ok' : '');
 
     const fon = card.querySelector('.force-on');
     const foff = card.querySelector('.force-off');
@@ -1667,6 +1686,24 @@
     const patch = {};
     patch['light' + (index + 1)] = { override: mode };
     await saveConfig('schedule', patch, 'Forçage appliqué');
+  }
+
+  // Déclarer ce qui est câblé sur R2 / R3 de CETTE machine. Retirer un relais
+  // éteint la sortie et relâche son forçage : on le confirme d'abord.
+  async function setLightWired(index, wired, box) {
+    const name = 'Lumière ' + (index + 1);
+    if (!wired) {
+      const ok = await confirmDialog(name + ' : aucun relais',
+        'La sortie ' + LIGHT_TERMINALS[index] + ' sera maintenue à l’arrêt sur cette machine, horaire et forçage compris. '
+        + 'À choisir seulement si aucun relais n’y est branché.', 'Déclarer non branchée');
+      if (!ok) { box.checked = true; return; }
+    }
+    box.disabled = true;
+    const patch = {};
+    patch['light' + (index + 1)] = { connected: !!wired };
+    const r = await saveConfig('schedule', patch, wired ? name + ' déclarée branchée' : name + ' déclarée non branchée');
+    box.disabled = false;
+    if (!r.ok) box.checked = !wired;
   }
 
   async function setCirculation(on) {

@@ -33,6 +33,11 @@ constexpr uint32_t kEchoTimeoutMs = 45;
 constexpr uint32_t kEchoMinUs = 116;     // 20 mm
 constexpr uint32_t kEchoMaxUs = 23400;   // 4000 mm
 constexpr uint32_t kVlReadyTimeoutMs = 500;
+// Ranging timing budget. ST's "high accuracy" profile (UM2039 table 9) uses
+// 200 ms: longer than the 33 ms default, so each range averages more photons
+// and the reading of a liquid surface spreads less. The unit ranges back to
+// back at this pace; the task still takes one sample per tank period.
+constexpr uint32_t kVlBudgetUs = 200000;
 constexpr uint8_t kFailLimit = 5;        // consecutive failures before a reset
 constexpr uint32_t kRetryMs = 10000;
 constexpr uint32_t kTaskStack = 3584;
@@ -85,6 +90,7 @@ struct Slot {
   uint32_t ok;
   uint32_t bad;
   char error[24];
+  bool logged_fail;         // a failed VL53L0X start was already printed
 };
 Slot g_slot[hc::kTankCount];
 VL53L0X g_vl[hc::kTankCount];
@@ -292,6 +298,15 @@ void teardown(uint8_t i) {
   s.busy_since_ms = 0;
 }
 
+// A start that failed: the error the page shows, and one console line for the
+// first failure of a run (the retry every 10 s does not repeat it).
+void vlStartFailed(uint8_t i, const char *why) {
+  Slot &s = g_slot[i];
+  setError(s.error, sizeof(s.error), why);
+  if (!s.logged_fail) Serial.printf("level: %s VL53L0X not started: %s\n", hc::tankIdName(i), why);
+  s.logged_fail = true;
+}
+
 // Bus locked. Wakes ONE VL53L0X (the others are held in reset or already
 // moved) and gives it its tank's address.
 bool vlStartLocked(uint8_t i) {
@@ -301,12 +316,19 @@ bool vlStartLocked(uint8_t i) {
     pinMode(s.xshut, INPUT);
     vTaskDelay(pdMS_TO_TICKS(3));  // tBOOT is 1.2 ms
   }
+  // A fresh driver object at every start. The library writes the new address
+  // through the object's CURRENT one, and an object kept from an earlier start
+  // still points at the tank's address while the XSHUT reset above has put the
+  // unit back at 0x29: the write went nowhere and the tank stayed in
+  // address_not_taken until the next reboot (seen on hydro-node2, 2026-12-16,
+  // after switching the source to manual and back).
+  d = VL53L0X();
   d.setBus(&Wire);
   d.setTimeout(100);
   const bool at_default = probe(hc::kVl53l0xDefaultAddress);
   const bool at_own = !at_default && probe(s.addr);
   if (!at_default && !at_own) {
-    setError(s.error, sizeof(s.error), "absent");
+    vlStartFailed(i, "absent");
     return false;
   }
   // setAddress() writes through the object's current address (0x29 for a
@@ -314,19 +336,27 @@ bool vlStartLocked(uint8_t i) {
   // ignores that write, and the object follows it to the same address.
   d.setAddress(s.addr);
   if (!probe(s.addr)) {
-    setError(s.error, sizeof(s.error), "address_not_taken");
+    vlStartFailed(i, "address_not_taken");
     return false;
   }
-  if (!d.init()) {
-    setError(s.error, sizeof(s.error), "init_failed");
+  if (!d.init() || !d.setMeasurementTimingBudget(kVlBudgetUs)) {
+    vlStartFailed(i, "init_failed");
     return false;
   }
   d.setTimeout(50);
-  d.startContinuous(100);
+  d.startContinuous(0);
   s.started = true;
   s.fails = 0;
   s.busy_since_ms = 0;
   s.error[0] = '\0';
+  // One console line per start: where the unit answered tells whether its
+  // XSHUT line really reset it (0x29) or it kept its address (no XSHUT).
+  char xs[8] = "none";
+  if (s.xshut != hc::kTankNoPin) snprintf(xs, sizeof(xs), "GPIO%u", (unsigned)s.xshut);
+  Serial.printf("level: %s VL53L0X at 0x%02X (answered at 0x%02X), XSHUT %s, budget %lu ms\n", hc::tankIdName(i),
+                (unsigned)s.addr, (unsigned)(at_default ? hc::kVl53l0xDefaultAddress : s.addr), xs,
+                (unsigned long)(kVlBudgetUs / 1000));
+  s.logged_fail = false;
   return true;
 }
 
@@ -517,6 +547,7 @@ void applyConfig() {
     s.fails = 0;
     s.retry_at_ms = 0;
     s.error[0] = '\0';
+    s.logged_fail = false;
     if (t.source == hc::kTankSrcHcsr04) hcStart(i);
   }
   if (vl_changed) {

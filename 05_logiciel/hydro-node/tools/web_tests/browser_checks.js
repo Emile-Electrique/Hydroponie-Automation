@@ -35,6 +35,10 @@
  * nomment la machine qui répond ; Système › Identité règle son nom, son
  * emplacement et son nom réseau ; une autre machine qui répond à la même
  * adresse fait tout abandonner, sans rien renvoyer.
+ *
+ * Câblage des lumières (16-déc, format 11) : R2 / R3 diffèrent d’une machine
+ * à l’autre. Chaque carte de lumière dit si un relais y est branché ; une
+ * lumière non branchée n’offre ni heures ni forçage et reste à l’arrêt.
  */
 (function () {
   'use strict';
@@ -993,7 +997,7 @@
   // Une page plus ancienne que le micrologiciel le dit au lieu de mal lire.
   async function checkUiContract() {
     const st = await nodeState();
-    check(st.node && st.node.ui_contract === 10, `contrat d’interface du nœud : ${st.node && st.node.ui_contract}`);
+    check(st.node && st.node.ui_contract === 11, `contrat d’interface du nœud : ${st.node && st.node.ui_contract}`);
     check(!/ne correspond pas au micrologiciel/.test($('#alert-text').textContent), 'la page se croit incompatible avec le nœud');
   }
 
@@ -1361,6 +1365,50 @@
   // =========================================================================
   // Les boucles se choisissent sur les cartes de lecture, et nulle part
   // ailleurs. Le changement n'est possible qu'à l'arrêt, et le nœud le vérifie.
+  // Format 11 : hydro-node2 n'a aucun relais sur R2 / R3. Déclarer une lumière
+  // non branchée demande confirmation, retire heures et forçages de la carte,
+  // éteint la sortie ; la redéclarer branchée rend l'horaire conservé.
+  async function checkLightWiring() {
+    await showTab('lights');
+    await waitFor(() => $$('#light-cards .light-card').length === 2, 4000);
+    const card = () => $('.light-card[data-light="2"]');
+    const box = () => card().querySelector('input.wired');
+    check(!!box(), 'la carte n’a pas de case « Relais branché »');
+    if (!box()) return;
+    check(/R3 \(GPIO27\)/.test(card().querySelector('.wiring').textContent), 'la case ne nomme pas la borne R3 (GPIO27)');
+    check(box().checked, 'une lumière branchée par défaut paraît non branchée');
+    const keptOn = card().querySelector('.on').value;
+    // Annuler la question garde la lumière branchée.
+    box().click();
+    check(await waitFor(confirmShown, 2000), 'déclarer une lumière non branchée ne demande aucune confirmation');
+    check(/R3/.test(confirmText()), 'la confirmation ne nomme pas la borne');
+    await confirmAnswer(false);
+    await sleep(500);
+    check(box().checked && !card().querySelector('.wired-only').hidden, 'Annuler a quand même retiré la lumière');
+    // Confirmer : la carte ne garde que la note et la case.
+    box().click();
+    await waitFor(confirmShown, 2000);
+    await confirmAnswer(true);
+    const gone = await waitFor(() => card().querySelector('.wired-only').hidden, 4000);
+    check(gone, 'une lumière non branchée garde ses heures et ses forçages');
+    check(!card().querySelector('.unwired-note').hidden, 'la carte ne dit pas qu’aucun relais n’est branché');
+    check(/Non branchée/.test(card().querySelector('.state').textContent), 'l’état n’indique pas « Non branchée »');
+    const st = await (await fetch('/api/status')).json();
+    const l2 = st.lights[1];
+    check(l2.connected === false && l2.commanded_on === false && l2.source === 'not_connected',
+          `light-2 : connected ${l2.connected}, commanded_on ${l2.commanded_on}, source ${l2.source}`);
+    const ch = st.outputs.channels.find((c) => c.instance === 'light-2');
+    check(ch && ch.connected === false, 'la liste des sorties dit encore light-2 branchée');
+    // La lumière 1 n'a pas bougé.
+    check(!$('.light-card[data-light="1"] .wired-only').hidden, 'retirer la lumière 2 a touché la lumière 1');
+    // La rebrancher rend l'horaire conservé, sans question.
+    box().click();
+    const back = await waitFor(() => !card().querySelector('.wired-only').hidden, 4000);
+    check(back, 'la lumière redéclarée branchée ne réapparaît pas');
+    check(!confirmShown(), 'rebrancher une lumière pose une question inutile');
+    check(card().querySelector('.on').value === keptOn, 'l’horaire n’a pas été conservé');
+  }
+
   async function checkLoopsAreChosenOnTheReadingCards() {
     check(!$('#ph-enabled') && !$('#ec-enabled'), 'un interrupteur de boucle subsiste dans les réglages');
     check(!$$('select').some((x) => /mode/i.test(x.id)), 'un sélecteur de mode exclusif subsiste');
@@ -2695,6 +2743,7 @@
     await test('flacon relié à aucune pompe : dit, proposé, relié', checkUnlinkedBottle);
     await test('impulsions et limites d’une pompe', checkPumpTiming);
     await test('éclairage : pile centrée, Forcer ON / Schedule / Forcer OFF', checkLights);
+    await test('éclairage : relais branché ou non, par machine', checkLightWiring);
     await test('boucles choisies sur les cartes de lecture', checkLoopsAreChosenOnTheReadingCards);
     await test('réservoir : deux cuves indépendantes', checkTwoTanks);
     await test('réservoir : la circulation sous les deux cuves, même grille', checkCirculationSpansBothTanks);

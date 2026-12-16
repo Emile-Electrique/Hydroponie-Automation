@@ -215,7 +215,7 @@ size_t liveMetaToJson(const LiveMetaInfo &m, char *out, size_t cap) {
     w.kvStr("type", outputType(ch));
     if (ch < 4) w.kvStr("role", pumpRoleName(c.install.pumps[ch].role));
     if (m.output_gpios != NULL) w.kvU64("gpio", m.output_gpios[ch]);
-    w.kvBool("connected", ch != kOutSpare);
+    w.kvBool("connected", outputConnected(c.schedule, ch));
     w.kvNull("feedback");
     w.endObject();
   }

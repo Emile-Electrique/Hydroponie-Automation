@@ -23,14 +23,19 @@
 #include "hc_ledger.h"
 #include "hc_migration.h"
 #include "hc_net_timing.h"
+#include "hc_outputs.h"
 #include "hc_phec.h"
 #include "hc_util.h"
 
 using namespace hc;
 
-// Format 10 appended the machine's display name and location.
+// Format 11 appended one wiring flag per light after the identity.
+static const size_t kFormat11TrailerBytes = 2;
+
+// Format 10 appended the machine's display name and location (and format 11
+// its two bytes after them): what a test cuts to build a format-9 bundle.
 static size_t format10TrailerBytes(const ConfigBundle &c) {
-  return 1 + strlen(c.network.machine_name) + 1 + strlen(c.network.location);
+  return 1 + strlen(c.network.machine_name) + 1 + strlen(c.network.location) + kFormat11TrailerBytes;
 }
 
 // Format 9 appended the RTC switch and the two tanks after format 7's access
@@ -1855,7 +1860,7 @@ static void test_machine_identity_round_trips_and_defaults(void) {
   static uint8_t buf[kBundleEncodedMax];
   const size_t n = encodeBundle(g_cfg, buf, sizeof(buf));
   TEST_ASSERT_TRUE(n > 0);
-  TEST_ASSERT_EQUAL_UINT16(10, (uint16_t)(buf[0] | (buf[1] << 8)));
+  TEST_ASSERT_EQUAL_UINT16(kConfigFormatVersion, (uint16_t)(buf[0] | (buf[1] << 8)));
   static ConfigBundle back;
   LegacyBundleExtras extras;
   TEST_ASSERT_TRUE(decodeBundle(buf, n, &back, &extras));
@@ -1878,6 +1883,93 @@ static void test_machine_identity_round_trips_and_defaults(void) {
   // A truncated identity is refused, never half-read.
   buf[0] = 10;
   TEST_ASSERT_FALSE(decodeBundle(buf, n - 3, &back, &extras));
+}
+
+// Format 11: R2 / R3 differ per machine. hydro-node switches two light relays
+// there; hydro-node2 has none (its VL53L0X uses the neighbouring terminals).
+// The wiring is a saved per-machine fact, not a schedule.
+static void test_light_wiring_is_per_machine(void) {
+  configDefaults(&g_cfg);
+  // Every older bundle and every new installation: both relays wired.
+  TEST_ASSERT_EQUAL_UINT8(0, g_cfg.schedule.light1.unwired);
+  TEST_ASSERT_EQUAL_UINT8(0, g_cfg.schedule.light2.unwired);
+  TEST_ASSERT_TRUE(outputConnected(g_cfg.schedule, kOutLight1));
+  TEST_ASSERT_TRUE(outputConnected(g_cfg.schedule, kOutLight2));
+  TEST_ASSERT_TRUE(outputConnected(g_cfg.schedule, kOutCirculation));
+  TEST_ASSERT_TRUE(outputConnected(g_cfg.schedule, kOutPump1));
+  TEST_ASSERT_FALSE(outputConnected(g_cfg.schedule, kOutSpare));
+
+  // An unwired light is OFF inside its ON window and even with a stored
+  // override: nothing can drive an output that has no relay.
+  LightConfig l = g_cfg.schedule.light1;  // 07:00-21:00
+  TEST_ASSERT_TRUE(lightRequiredState(l, true, 12 * 60));
+  l.unwired = 1;
+  TEST_ASSERT_FALSE(lightRequiredState(l, true, 12 * 60));
+  l.override_mode = kLightOverrideOn;
+  TEST_ASSERT_FALSE(lightRequiredState(l, false, 12 * 60));
+
+  JsonDocument doc;
+  ValidationError e;
+  // Declaring a forced light unwired releases its override with it.
+  deserializeJson(doc, "{\"light1\":{\"override\":\"force_on\"}}");
+  TEST_ASSERT_TRUE_MESSAGE(applyObjectJson(kObjSchedule, doc.as<JsonObjectConst>(), &g_cfg, &e), e.message);
+  deserializeJson(doc, "{\"light1\":{\"connected\":false}}");
+  TEST_ASSERT_TRUE_MESSAGE(applyObjectJson(kObjSchedule, doc.as<JsonObjectConst>(), &g_cfg, &e), e.message);
+  TEST_ASSERT_EQUAL_UINT8(1, g_cfg.schedule.light1.unwired);
+  TEST_ASSERT_EQUAL_UINT8(kLightOverrideNone, g_cfg.schedule.light1.override_mode);
+  TEST_ASSERT_FALSE(outputConnected(g_cfg.schedule, kOutLight1));
+  // The schedule times are kept, for the day a relay is wired again.
+  TEST_ASSERT_EQUAL_UINT16(7 * 60, g_cfg.schedule.light1.on_min);
+  // Forcing an unwired light is refused, never accepted and ignored. (A
+  // refused change is applied to a scratch copy, as control_service does.)
+  static ConfigBundle scratch;
+  scratch = g_cfg;
+  deserializeJson(doc, "{\"light1\":{\"override\":\"force_on\"}}");
+  TEST_ASSERT_FALSE(applyObjectJson(kObjSchedule, doc.as<JsonObjectConst>(), &scratch, &e));
+  // An override sent WITH the unwiring is refused as a pair, not dropped.
+  scratch = g_cfg;
+  deserializeJson(doc, "{\"light2\":{\"connected\":false,\"override\":\"force_on\"}}");
+  TEST_ASSERT_FALSE(applyObjectJson(kObjSchedule, doc.as<JsonObjectConst>(), &scratch, &e));
+  scratch = g_cfg;
+  deserializeJson(doc, "{\"light2\":{\"connected\":\"no\"}}");
+  TEST_ASSERT_FALSE(applyObjectJson(kObjSchedule, doc.as<JsonObjectConst>(), &scratch, &e));
+  deserializeJson(doc, "{\"light2\":{\"connected\":false}}");
+  TEST_ASSERT_TRUE_MESSAGE(applyObjectJson(kObjSchedule, doc.as<JsonObjectConst>(), &g_cfg, &e), e.message);
+  // The JSON says it, per light.
+  static char out[1024];
+  JsonWriter w(out, sizeof(out));
+  writeObjectJson(w, g_cfg, kObjSchedule, SecretPresence());
+  TEST_ASSERT_TRUE(w.ok());
+  JsonDocument back_doc;
+  TEST_ASSERT_FALSE((bool)deserializeJson(back_doc, out, w.length()));
+  TEST_ASSERT_FALSE(back_doc["light1"]["connected"].as<bool>());
+  TEST_ASSERT_FALSE(back_doc["light2"]["connected"].as<bool>());
+
+  // Saved per machine: the flags survive the current format...
+  static uint8_t buf[kBundleEncodedMax];
+  const size_t n = encodeBundle(g_cfg, buf, sizeof(buf));
+  TEST_ASSERT_TRUE(n > 0);
+  TEST_ASSERT_EQUAL_UINT16(11, (uint16_t)(buf[0] | (buf[1] << 8)));
+  static ConfigBundle back;
+  LegacyBundleExtras extras;
+  TEST_ASSERT_TRUE(decodeBundle(buf, n, &back, &extras));
+  TEST_ASSERT_EQUAL_UINT8(1, back.schedule.light1.unwired);
+  TEST_ASSERT_EQUAL_UINT8(1, back.schedule.light2.unwired);
+  TEST_ASSERT_TRUE_MESSAGE(validateBundle(back, &e), e.message);
+  // ...and a format-10 bundle (no flags) reads both lights as wired, which is
+  // what every machine did before.
+  buf[0] = 10;
+  buf[1] = 0;
+  static ConfigBundle old10;
+  TEST_ASSERT_TRUE_MESSAGE(decodeBundle(buf, n - kFormat11TrailerBytes, &old10, &extras), "format 10 no longer decodes");
+  TEST_ASSERT_EQUAL_UINT8(0, old10.schedule.light1.unwired);
+  TEST_ASSERT_EQUAL_UINT8(0, old10.schedule.light2.unwired);
+  // A truncated format 11 is refused, never half-read.
+  buf[0] = 11;
+  TEST_ASSERT_FALSE(decodeBundle(buf, n - 1, &back, &extras));
+  // Only 0 or 1 is a valid stored flag.
+  back.schedule.light1.unwired = 2;
+  TEST_ASSERT_FALSE(validateBundle(back, &e));
 }
 
 static void test_machine_name_validation(void) {
@@ -1925,6 +2017,7 @@ int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_machine_identity_round_trips_and_defaults);
   RUN_TEST(test_machine_name_validation);
+  RUN_TEST(test_light_wiring_is_per_machine);
   RUN_TEST(test_crc32_known_vector);
   RUN_TEST(test_u64_strings);
   RUN_TEST(test_format_fixed);

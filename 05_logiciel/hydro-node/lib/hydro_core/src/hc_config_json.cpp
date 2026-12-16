@@ -482,6 +482,8 @@ bool applyTiming(JsonObjectConst in, TimingConfig *t, ValidationError *e) {
 bool applyLight(JsonVariantConst v, LightConfig *l, const char *prefix, ValidationError *e) {
   if (!v.is<JsonObjectConst>()) return fail(e, prefix, "must be an object");
   bool apply_schedule = false;
+  bool override_given = false;
+  bool unwired_now = false;
   for (JsonPairConst kv : v.as<JsonObjectConst>()) {
     const char *k = kv.key().c_str();
     JsonVariantConst val = kv.value();
@@ -503,14 +505,25 @@ bool applyLight(JsonVariantConst v, LightConfig *l, const char *prefix, Validati
       // Setting the override already in force is idempotent, never a hidden
       // return to the schedule.
       l->override_mode = mode;
+      override_given = true;
     } else if (strcmp(k, "apply") == 0) {
       if (!val.is<bool>()) return fail(e, prefix, "apply must be true or false");
       apply_schedule = val.as<bool>();
+    } else if (strcmp(k, "connected") == 0) {
+      // A fact about this machine's wiring (format 11), kept with the light.
+      if (!val.is<bool>()) return fail(e, prefix, "connected must be true or false");
+      const uint8_t unwired = val.as<bool>() ? 0 : 1;
+      unwired_now = unwired && !l->unwired;
+      l->unwired = unwired;
     } else {
       return unknownKey(e, prefix, k);
     }
   }
   if (apply_schedule) l->override_mode = kLightOverrideNone;
+  // Declaring a light unwired releases a stored override with it (nothing can
+  // be forced on an output with no relay). An override sent in the same
+  // request is NOT dropped silently: validation refuses the pair.
+  if (unwired_now && !override_given) l->override_mode = kLightOverrideNone;
   return true;
 }
 

@@ -999,6 +999,8 @@ void printOutputs() {
   a = g_state.mut().act;
   g_state.unlock();
   const uint64_t now = monoUs();
+  static hc::ConfigBundle *cfg = new hc::ConfigBundle();
+  g_config.get(cfg);
   Serial.printf("owner %s  generation %lu  schedules %s%s\n", hc::outputOwnerName(a.owner),
                 (unsigned long)a.generation, a.schedules_suspended ? "SUSPENDED" : "active",
                 app::kSimulation ? "  [SIMULATION: pins held OFF]" : "");
@@ -1007,7 +1009,9 @@ void printOutputs() {
     const uint64_t since = a.on_since_us[ch];
     Serial.printf("  %-15s GPIO%-2u %s", hc::outputInstanceName(ch), (unsigned)hw::kOutputPins[ch], on ? "ON " : "off");
     if (since != 0 && now > since) Serial.printf("  manual latch %lu s", (unsigned long)((now - since) / 1000000ull));
-    Serial.println(ch == hc::kOutSpare ? "  (unused MOSFET output, not connected)" : "");
+    Serial.println(ch == hc::kOutSpare                          ? "  (unused MOSFET output, not connected)"
+                   : !hc::outputConnected(cfg->schedule, ch) ? "  (no relay wired on this machine: held OFF)"
+                                                             : "");
   }
 }
 

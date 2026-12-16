@@ -5,6 +5,7 @@
 
 #include "hc_inventory.h"
 #include "hc_json_writer.h"
+#include "hc_outputs.h"
 #include "hc_phec.h"
 
 namespace hc {
@@ -410,9 +411,11 @@ void configDefaults(ConfigBundle *c) {
   s.light1.on_min = 7 * 60;
   s.light1.off_min = 21 * 60;
   s.light1.override_mode = kLightOverrideNone;
+  s.light1.unwired = 0;
   s.light2.on_min = 8 * 60;
   s.light2.off_min = 20 * 60;
   s.light2.override_mode = kLightOverrideNone;
+  s.light2.unwired = 0;
   s.circulation_on = 0;
   s.legacy_circ_scheduled = 0;
   s.legacy_circ_on_min = kUnsetU16;
@@ -858,6 +861,9 @@ bool lightHasSchedule(const LightConfig &l) {
 }  // namespace
 
 bool lightRequiredState(const LightConfig &l, bool time_valid, uint16_t local_minute) {
+  // Nothing is wired to this output on this machine: it stays OFF, whatever
+  // the schedule or a stored override says.
+  if (l.unwired) return false;
   // An override holds. It is released only by applying this light's schedule
   // again, so no boundary, reconnection or reboot can lift it silently, and a
   // forced light keeps its state even without a usable clock.
@@ -868,6 +874,13 @@ bool lightRequiredState(const LightConfig &l, bool time_valid, uint16_t local_mi
   // ON inclusive, OFF exclusive; on_min > off_min crosses midnight.
   if (l.on_min < l.off_min) return local_minute >= l.on_min && local_minute < l.off_min;
   return local_minute >= l.on_min || local_minute < l.off_min;
+}
+
+bool outputConnected(const ScheduleConfig &s, uint8_t ch) {
+  if (ch == kOutSpare) return false;
+  if (ch == kOutLight1) return s.light1.unwired == 0;
+  if (ch == kOutLight2) return s.light2.unwired == 0;
+  return ch < kOutputCount;
 }
 
 bool validateSchedule(const ScheduleConfig &s, ValidationError *e) {
@@ -887,6 +900,10 @@ bool validateSchedule(const ScheduleConfig &s, ValidationError *e) {
       }
     }
     if (l.override_mode > kLightOverrideOff) return fail(e, names[i], "invalid override");
+    if (l.unwired > 1) return fail(e, names[i], "invalid wiring flag");
+    if (l.unwired && l.override_mode != kLightOverrideNone) {
+      return fail(e, names[i], "no relay is wired to this light: it cannot be forced");
+    }
   }
   if (s.circulation_on > 1) return fail(e, "schedule.circulation_on", "invalid flag");
   if (s.legacy_circ_scheduled > 1) return fail(e, "schedule.legacy_circulation", "invalid flag");
@@ -1349,6 +1366,10 @@ size_t encodeBundle(const ConfigBundle &c, uint8_t *out, size_t cap) {
   // Format 10: the machine's display name and location.
   w.str(n.machine_name, sizeof(n.machine_name));
   w.str(n.location, sizeof(n.location));
+
+  // Format 11: which light outputs have no relay wired on this machine.
+  w.u8(s.light1.unwired);
+  w.u8(s.light2.unwired);
 
   return w.ok ? w.at : 0;
 }
@@ -1848,6 +1869,12 @@ bool decodeBundle(const uint8_t *in, size_t len, ConfigBundle *out, LegacyBundle
     r.str(n.machine_name, sizeof(n.machine_name));
     r.str(n.location, sizeof(n.location));
   }
+  // Format 11: the wiring of the two light relays. An older bundle reads both
+  // as wired (the defaults), which is what every machine did before.
+  if (version >= kConfigFormatLightWiring) {
+    s.light1.unwired = r.u8();
+    s.light2.unwired = r.u8();
+  }
 
   if (!r.atEnd()) return false;
   if (legacy_format) migrateLegacy(&c, lo);
@@ -2148,6 +2175,8 @@ void writeLightJson(JsonWriter &w, const char *key, const LightConfig &l) {
   // An override holds until the schedule is applied again: there is no expiry
   // time to publish, and none is invented.
   w.kvStr("override_scope", "until_schedule_applied");
+  // Whether a relay is wired to this output on this machine.
+  w.kvBool("connected", l.unwired == 0);
   w.endObject();
 }
 

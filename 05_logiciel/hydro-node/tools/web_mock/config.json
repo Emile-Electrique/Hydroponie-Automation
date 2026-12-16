@@ -287,14 +287,16 @@
         "off": "21:00",
         "scheduled": true,
         "override": "none",
-        "override_scope": "until_schedule_applied"
+        "override_scope": "until_schedule_applied",
+        "connected": true
       },
       "light2": {
         "on": "08:00",
         "off": "20:00",
         "scheduled": true,
         "override": "none",
-        "override_scope": "until_schedule_applied"
+        "override_scope": "until_schedule_applied",
+        "connected": true
       },
       "circulation_on": false,
       "legacy_circulation": null,
