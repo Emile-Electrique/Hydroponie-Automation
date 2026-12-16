@@ -65,7 +65,12 @@ class JsonWriter;
 //      location, stored per unit in the network section next to the hostname.
 //      An older bundle reads both as unset: the page then shows the default
 //      name derived from the factory MAC. Nothing else moves.
-static const uint16_t kConfigFormatVersion = 10;
+//  11  per-machine wiring of the two light relays (2026-12-16): one flag per
+//      light saying that NO relay is wired to its output on this machine
+//      (hydro-node2 uses neither R2 nor R3). Such an output is held OFF and
+//      reported as not connected. An older bundle reads both lights as wired,
+//      which is what every machine did before.
+static const uint16_t kConfigFormatVersion = 11;
 // The first format written for the PHEC instrument. A bundle older than this
 // was interpreted with the analog inputs (hc_migration.h).
 static const uint16_t kConfigFormatPhec = 6;
@@ -75,6 +80,8 @@ static const uint16_t kConfigFormatInstalledWiring = 8;
 static const uint16_t kConfigFormatTanks = 9;
 // The first format holding the machine's display name and location.
 static const uint16_t kConfigFormatIdentity = 10;
+// The first format holding the per-machine wiring of the light relays.
+static const uint16_t kConfigFormatLightWiring = 11;
 static const uint16_t kSecretFormatVersion = 1;
 
 // Physical ceiling for any single pump run, taken from the validated firmware
@@ -470,10 +477,17 @@ const char *lightOverrideName(uint8_t o);
 // An override HOLDS until the operator applies this light's schedule again.
 // No boundary, phase change, dosing Start/Stop, reconnection or reboot clears
 // it, and no expiry time is shown, because none exists.
+//
+// `unwired` (format 11) is a fact about the machine, not a schedule: 1 = no
+// relay is wired to this output here. The output is then held OFF whatever the
+// schedule or an override says, and it cannot be forced. Zero (the default and
+// every older bundle) is a wired light, so a zero-filled LightConfig keeps the
+// behaviour every machine had before.
 struct LightConfig {
   uint16_t on_min;        // minutes after local midnight, kUnsetU16 = unconfigured
   uint16_t off_min;
   uint8_t override_mode;  // LightOverride
+  uint8_t unwired;        // 1 = no relay on this output on this machine
 };
 
 struct ScheduleConfig {
@@ -493,8 +507,13 @@ struct ScheduleConfig {
 
 // Required light state from a schedule and its override. `time_valid` false
 // keeps a forced light forced and leaves a scheduled light OFF (the validated
-// fail-safe). An override never expires on its own.
+// fail-safe). An override never expires on its own. An unwired light is OFF.
 bool lightRequiredState(const LightConfig &l, bool time_valid, uint16_t local_minute);
+
+// Whether a load is wired to output channel `ch` (hc_outputs.h) on this
+// machine: never the spare MOSFET (GPIO17), a light only when it is not
+// declared unwired, every other output always.
+bool outputConnected(const ScheduleConfig &s, uint8_t ch);
 
 struct ControlConfig {
   uint16_t revision;

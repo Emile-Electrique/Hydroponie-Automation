@@ -446,8 +446,9 @@ static void test_format8_migrates_reservoir_and_only_missing_waits(void) {
   copyString(g_cfg.network.wifi_ssid, sizeof(g_cfg.network.wifi_ssid), "linksys");
   static uint8_t buf[kBundleEncodedMax];
   const size_t n = encodeBundle(g_cfg, buf, sizeof(buf));
-  // Make it a format-8 bundle: drop format 9's trailer and format 10's
-  // identity (two empty strings: one length byte each).
+  // Make it a format-8 bundle: drop format 9's trailer, format 10's
+  // identity (two empty strings: one length byte each) and format 11's two
+  // light-wiring flags.
   static uint8_t tmp[1024];
   ByteWriter w(tmp, sizeof(tmp));
   w.u8(g_cfg.network.rtc_enabled);
@@ -458,6 +459,8 @@ static void test_format8_migrates_reservoir_and_only_missing_waits(void) {
   }
   w.str(g_cfg.network.machine_name, sizeof(g_cfg.network.machine_name));
   w.str(g_cfg.network.location, sizeof(g_cfg.network.location));
+  w.u8(g_cfg.schedule.light1.unwired);
+  w.u8(g_cfg.schedule.light2.unwired);
   buf[0] = 8;
   buf[1] = 0;
   static ConfigBundle back;

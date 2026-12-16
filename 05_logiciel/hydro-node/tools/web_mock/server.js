@@ -493,7 +493,7 @@ function live() {
   const inhibitions = S.running ? ['within_working_band'] : ['paused'];
   return {
     type: 'live', api_version: 2,
-    node: Object.assign({ boot_id: S.bootId, hostname: CONFIG.objects.network.hostname || 'hydro-' + ID.mac.slice(-6), firmware_version: '0.2.0', build_id: 'mock', ui_contract: 10, simulated: false, uptime_s: round(up, 3), payload_schema: 'localt.hydroponics.v1', delivery_mode: 'live_only' }, identityDoc()),
+    node: Object.assign({ boot_id: S.bootId, hostname: CONFIG.objects.network.hostname || 'hydro-' + ID.mac.slice(-6), firmware_version: '0.2.0', build_id: 'mock', ui_contract: 11, simulated: false, uptime_s: round(up, 3), payload_schema: 'localt.hydroponics.v1', delivery_mode: 'live_only' }, identityDoc()),
     live: { period_ms: S.livePeriodMs, configured_period_ms: S.livePeriodMs, min_period_ms: 1000, max_period_ms: 10000, acquisition_period_ms: CONFIG.objects.sensor.poll_period_ms, max_sensor_age_ms: CONFIG.objects.sensor.freshness_ms, heartbeat_ms: 1000, history: 'browser_ram_one_hour_maximum' },
     time: {
       quality: S.clock.quality,
@@ -565,7 +565,7 @@ function live() {
       circulation_reason: S.schedulesSuspended ? 'suspended' : (sched.circulation_on ? 'always_on' : 'always_off'),
       mode_persisted: true, outputs_simulated_off: false,
       channels: OUTPUTS.map(([instance, label, kind, gpio], ch) => {
-        const out = { instance, label, kind, gpio, connected: kind !== 'spare', commanded_on: S.commanded[ch], on_time_s: S.latchedSince[ch] ? round((Date.now() - S.latchedSince[ch]) / 1000, 3) : null };
+        const out = { instance, label, kind, gpio, connected: kind !== 'spare' && (kind !== 'light' || sched['light' + (ch - 4)].connected !== false), commanded_on: S.commanded[ch], on_time_s: S.latchedSince[ch] ? round((Date.now() - S.latchedSince[ch]) / 1000, 3) : null };
         if (kind === 'pump') {
           const p = CONFIG.objects.installation.pumps[ch];
           const b = S.bottles.find((x) => x.pump === instance);
@@ -584,15 +584,17 @@ function live() {
       const l = sched['light' + n];
       const ch = n === 1 ? 5 : 6;
       const scheduled = !!l.scheduled;
+      const connected = l.connected !== false;
       let source = 'schedule';
-      if (S.schedulesSuspended) source = 'stopped';
+      if (!connected) source = 'not_connected';
+      else if (S.schedulesSuspended) source = 'stopped';
       else if (l.override === 'force_on') source = 'forced_on';
       else if (l.override === 'force_off') source = 'forced_off';
       else if (!scheduled) source = 'no_schedule';
       return {
         instance: 'light-' + n, gpio: n === 1 ? 26 : 27, on: l.on, off: l.off, scheduled,
         override: l.override, override_until: l.override === 'none' ? null : (l.override_until || l.off || null),
-        commanded_on: S.commanded[ch], source,
+        connected, commanded_on: S.commanded[ch], source,
       };
     }),
     circulation: {
@@ -1108,6 +1110,12 @@ function applyConfigValues(name, values) {
       // il doit le faire même quand les heures n'ont pas changé.
       if ('override' in values[key]) l.override = values[key].override;
       if (values[key].apply) l.override = 'none';
+      // Format 11 : aucun relais sur cette sortie de cette machine. Elle reste
+      // à l'arrêt, et un forçage enregistré est relâché avec elle.
+      if ('connected' in values[key]) {
+        if (!values[key].connected && l.connected !== false && !('override' in values[key])) l.override = 'none';
+        l.connected = !!values[key].connected;
+      }
     }
     if ('circulation_on' in values) {
       obj.circulation_on = !!values.circulation_on;
@@ -1115,8 +1123,9 @@ function applyConfigValues(name, values) {
     }
     S.schedulesSuspended = false;
     S.commanded[4] = !!obj.circulation_on;
-    S.commanded[5] = obj.light1.override === 'force_on' || (obj.light1.override !== 'force_off' && obj.light1.scheduled);
-    S.commanded[6] = obj.light2.override === 'force_on' || (obj.light2.override !== 'force_off' && obj.light2.scheduled);
+    const lightOn = (l) => l.connected !== false && (l.override === 'force_on' || (l.override !== 'force_off' && l.scheduled));
+    S.commanded[5] = lightOn(obj.light1);
+    S.commanded[6] = lightOn(obj.light2);
     return;
   }
   if (name === 'control') {

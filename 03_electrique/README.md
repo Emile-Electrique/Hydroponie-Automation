@@ -5,7 +5,7 @@ Cette section contient tout ce qu'il faut pour **comprendre, fabriquer et câble
 | Sous-dossier | Contenu |
 |---|---|
 | [`carte_de_controle/`](carte_de_controle/README.md) | La carte maison qui porte l'ESP32 : schéma, PCB, fichiers de fabrication, photos |
-| [`schemas_de_branchement/`](schemas_de_branchement/) | Schémas à jour, **à ajouter** |
+| [`schemas_de_branchement/`](schemas_de_branchement/) | Branchements à jour : [capteur de niveau VL53L0X](schemas_de_branchement/capteur_vl53l0x.md). Le schéma d'ensemble reste **à ajouter** |
 | [`Archive/`](Archive/) | Anciens diagrammes de branchement, conservés pour référence |
 
 ## Vue d'ensemble
@@ -38,11 +38,12 @@ Le tableau des broches est dans la [section logicielle](../05_logiciel/README.md
 
 Les anciens diagrammes sont dans [`Archive/`](Archive/). Ils montrent les instruments du premier prototype (transmetteur de pH, sondes analogiques, écran) et **ne correspondent plus à la machine**. Un nouveau schéma reste à produire (PO-04).
 
-## Capteur
+## Capteurs
 
 | Grandeur | Appareil | Liaison |
 |---|---|---|
 | pH, conductivité, température | Transmetteur **PHEC 5-en-1**, 12 V, et ses deux électrodes | RS485 vers l'ESP32, par un module convertisseur alimenté en **3,3 V** |
+| Niveau de la solution (hydro-node2) | Télémètre **VL53L0X**, 3,3 V, au-dessus du liquide | I²C sur les bornes R4 (SDA), DC (SCL) et RST (XSHUT) : [branchement](schemas_de_branchement/capteur_vl53l0x.md) |
 
 Le raccordement borne par borne est dans la [fiche du capteur](../05_logiciel/capteur_phec_modbus.md#câblage).
 
@@ -56,7 +57,9 @@ Le raccordement borne par borne est dans la [fiche du capteur](../05_logiciel/ca
 |---|---|---|
 | Pompes doseuses P1 à P4 | MOSFET côté bas (J1) | INTLLAB, 12 V ; courant et débit à vérifier (PO-26). Chaque sortie de la carte est prévue pour 2 A |
 | Pompe submersible | Relais statique sur R1 (GPIO 25), prise 120 V | Circulation et brassage du réservoir |
-| Éclairage, voies 1 et 2 | Relais statiques sur R2 et R3 (GPIO 26 et 27), sorties C7 | Tout éclairage horticole 120 V |
+| Éclairage, voies 1 et 2 | Relais statiques sur R2 et R3 (GPIO 26 et 27), sorties C7. **hydro-node seulement** : hydro-node2 n'a rien sur R2 et R3 | Tout éclairage horticole 120 V |
+
+Ce qui est branché sur R2 et R3 se déclare dans la page web de chaque machine (*Éclairage*, case « Relais branché »). Une sortie déclarée non branchée reste à l'arrêt.
 
 Le ventilateur du boîtier n'est pas commandé par le programme.
 

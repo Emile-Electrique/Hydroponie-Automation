@@ -470,7 +470,7 @@ size_t buildLive(const SharedState &s, const hc::ConfigBundle &cfg, char *out, s
     w.kvStr("label", kOutputLabels[ch]);
     w.kvStr("kind", outputKind(ch));
     w.kvU64("gpio", hw::kOutputPins[ch]);
-    w.kvBool("connected", ch != hc::kOutSpare);
+    w.kvBool("connected", hc::outputConnected(cfg.schedule, ch));
     w.kvBool("commanded_on", (a.commanded >> ch) & 1u);
     w.key("on_time_s");
     if (a.on_since_us[ch] != 0 && now > a.on_since_us[ch]) {
@@ -529,10 +529,14 @@ size_t buildLive(const SharedState &s, const hc::ConfigBundle &cfg, char *out, s
     // A forced light stays forced until its own schedule is applied again:
     // there is no expiry time, so none is published.
     w.kvStr("override_scope", "until_schedule_applied");
+    // Format 11: no relay wired to this output on this machine. It is held
+    // OFF and nothing on the page can switch it.
+    w.kvBool("connected", l.unwired == 0);
     w.kvBool("commanded_on", (a.commanded >> ch) & 1u);
     // What is actually driving the output right now.
     const char *source = "schedule";
-    if (a.maintenance) source = "maintenance";
+    if (l.unwired) source = "not_connected";
+    else if (a.maintenance) source = "maintenance";
     else if (a.schedules_suspended) source = "stopped";
     else if (l.override_mode == hc::kLightOverrideOn) source = "forced_on";
     else if (l.override_mode == hc::kLightOverrideOff) source = "forced_off";
@@ -728,7 +732,7 @@ size_t buildConfig(const hc::ConfigBundle &cfg, char *out, size_t cap) {
     w.kvStr("instance", hc::outputInstanceName(ch));
     w.kvStr("label", kOutputLabels[ch]);
     w.kvU64("gpio", hw::kOutputPins[ch]);
-    w.kvBool("connected", ch != hc::kOutSpare);
+    w.kvBool("connected", hc::outputConnected(cfg.schedule, ch));
     w.endObject();
   }
   w.endArray();

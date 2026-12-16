@@ -48,15 +48,18 @@ flowchart LR
     PHEC <-->|"RS485, Modbus RTU<br/>9600 bauds, 8N1"| CONV["Convertisseur<br/>RS485 / UART 3,3 V"]
     CONV <-->|"UART2"| ESP["ESP32<br/>2 cœurs, Wi-Fi"]
     ESP -->|"GPIO 4, 2, 15, 16"| MOS["4 étages MOSFET<br/>côté bas, 12 V"]
-    ESP -->|"GPIO 25, 26, 27"| SSR["3 relais statiques<br/>120 V c.a."]
+    ESP -->|"GPIO 25, 26, 27"| SSR["1 à 3 relais statiques<br/>120 V c.a., selon la machine"]
     MOS --> PP["Pompes péristaltiques<br/>P1 à P4"]
     SSR --> CIRC["Pompe de circulation"]
     SSR --> LUM["Éclairage, 2 voies"]
+    TOF["Télémètre VL53L0X<br/>(hydro-node2)"] -->|"I²C, GPIO 21, 22"| ESP
     ESP <-->|"HTTP, WebSocket"| NAV["Navigateur"]
     ESP -.->|"MQTT, facultatif"| PC["PC"]
 ```
 
 Les pompes péristaltiques et la pompe de circulation referment la boucle sur le réservoir.
+
+Les deux machines ne sont pas câblées pareil. hydro-node commande la circulation et deux voies d'éclairage (GPIO 25, 26 et 27). hydro-node2 ne commande que la circulation, et un télémètre VL53L0X y mesure la hauteur de la solution. Le micrologiciel est le même : chaque machine enregistre si un relais est branché sur chaque sortie d'éclairage (format de configuration 11). Une sortie déclarée non branchée est maintenue à l'arrêt, quel que soit son horaire.
 
 | Sous-système | Réalisation | Justification |
 |---|---|---|
@@ -356,9 +359,10 @@ La page web est compressée et intégrée au programme. Elle ne charge aucune re
 
 | Niveau | Portée | Résultat |
 |---|---|---|
-| Tests de la logique sur ordinateur | Régulation, doses, pannes, coupures, protocole, migrations | 208 cas sur 208 |
-| Tests de la page dans un navigateur, sur un simulateur | Parcours de l'opérateur | 57 parcours sur 57 |
+| Tests de la logique sur ordinateur | Régulation, doses, pannes, coupures, protocole, migrations | 209 cas sur 209 |
+| Tests de la page dans un navigateur, sur un simulateur | Parcours de l'opérateur | 58 parcours sur 58 |
 | Essais sur la machine (2026-11-21) | Liaison Modbus, Wi-Fi, page web | 122 réponses valides sur 122 |
+| Essais sur hydro-node2 (2026-12-16) | Télémètre VL53L0X, sorties d'éclairage déclarées non branchées | Écart-type de 0,9 mm à 30 cm, redémarrage du capteur, sorties maintenues à l'arrêt |
 | **Non vérifié** | Pompes et relais avec ce programme, exactitude du capteur, réponse réelle du procédé | À faire |
 
 Le programme occupe environ 90 % d'une partition de 1,5 Mio, et 27 % de la mémoire vive en allocation statique.

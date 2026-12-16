@@ -11,6 +11,21 @@ interface without Internet access and, when PC logging is enabled, publishes liv
 LocalT PC over MQTT. Closing the browser, losing the router or shutting down the PC does not stop a
 commissioned controller.
 
+## Per-machine light wiring and the VL53L0X level sensor (2026-12-16)
+
+The two machines differ on header J8: **hydro-node** drives two light SSRs from R2 / R3 (GPIO26 /
+GPIO27); **hydro-node2** has nothing on R2 / R3 and a VL53L0X on R4 (SDA, GPIO21), DC (SCL, GPIO22)
+and RST (XSHUT, GPIO19) above its solution tank. R1 (GPIO25) is the circulation SSR on both. One
+firmware for both: configuration **format 11**, UI contract **11**, sources fingerprint `044fbffc`,
+installed on hydro-node2. See [docs/validation.md](docs/validation.md) §LW.
+
+| Area | What changed |
+| --- | --- |
+| **Light wiring** | Each light has a saved flag `schedule.lightN.connected` (default: wired, also for every older bundle). An unwired light is held OFF, cannot be forced, and is reported `connected:false` everywhere (`/api/config` hardware, `/api/status` lights and channels, MQTT `/meta`, console `outputs`). Éclairage: « Relais branché sur R2 / R3 » on each card, confirmed before unwiring; an unwired card shows « Non branchée » and nothing to command. Details: [docs/hardware_baseline.md](docs/hardware_baseline.md) §3.3 |
+| **VL53L0X restart** | Every start now uses a fresh driver object. Before, an XSHUT reset (source or address change, or the automatic restart after 5 failures) put the unit back at 0x29 while the library still wrote through the tank's address, and the tank stayed in `address_not_taken` until a reboot |
+| **VL53L0X ranging** | 200 ms timing budget (ST high-accuracy profile), back to back; σ 2.8 → 0.9 mm at 0.3 m on hydro-node2, and the window is `stable` (spread ≤ 8 mm, needed to capture a calibration point) 100 % of the time instead of 70 % |
+| **Console** | One `level:` line per sensor start (address it answered at, XSHUT pin, budget) and one per run of failed starts; `outputs` marks an unwired light |
+
 ## Machine identity (2026-11-21)
 
 Implements `Reference/21-nov-update/Claude_Hydro_Node2_Deployment_Identity_Prompt.md`. One firmware for

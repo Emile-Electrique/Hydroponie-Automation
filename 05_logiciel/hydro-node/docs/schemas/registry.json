@@ -3,7 +3,7 @@
   "payload_schema": "localt.hydroponics.v1",
   "delivery_mode": "live_only",
   "transport_schema_version": 1,
-  "config_format_version": 10,
+  "config_format_version": 11,
   "ledger_format_version": 5,
   "generated_by": "tools/gen_schemas.py",
   "sources": [

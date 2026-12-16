@@ -44,8 +44,8 @@ The first prompt's wiring table was used only as a cross-check list. Every row b
 | Dosing pump P3 | `pump-3` | 15 | HIGH = ON | `DOSING_PUMP_PINS[2]` | **Strapping pin (MTDO) with an internal pull-up during reset** — see §3.1 |
 | Dosing pump P4 | `pump-4` | 16 | HIGH = ON | `DOSING_PUMP_PINS[3]` | Free on WROOM modules; used for PSRAM on WROVER modules |
 | Circulation pump relay | `circulation-0` | 25 | HIGH = ON | `CIRCULATION_PUMP_PIN` | |
-| Light relay 1 | `light-1` | 26 | HIGH = ON | `LIGHT_RELAY_1_PIN` | |
-| Light relay 2 | `light-2` | 27 | HIGH = ON | `LIGHT_RELAY_2_PIN` | |
+| Light relay 1 | `light-1` | 26 | HIGH = ON | `LIGHT_RELAY_1_PIN` | Board terminal R2. **Per machine** (§3.3): wired on hydro-node, nothing on hydro-node2 |
+| Light relay 2 | `light-2` | 27 | HIGH = ON | `LIGHT_RELAY_2_PIN` | Board terminal R3. **Per machine** (§3.3): wired on hydro-node, nothing on hydro-node2 |
 | Unused MOSFET gate output | `spare-mosfet-0` | 17 | HIGH = ON (logical) | Operator clarification, revision 2.1 (not in the validated source) | **No load connected.** Label « Sortie MOSFET libre — GPIO17 (non connectée) ». See §4.2 |
 
 `OUTPUT_ACTIVE_HIGH = true` in source: HIGH turns a relay/driver ON. The new firmware keeps this in
@@ -82,6 +82,30 @@ used by the control task under a critical section; pins are synchronized OFF-fir
 `maintenance` (OTA, reboot: everything OFF). « ARRÊT DOSAGE » commands P1–P4 OFF; « TOUT ARRÊTER »
 commands all eight OFF and suspends the circulation and light schedules until they are resumed
 explicitly. Details: `docs/hydroponics_control.md` §5 and §7.
+
+### 3.3 R2 / R3 differ per machine (configuration format 11, 2026-12-16)
+
+Operator statement, 2026-12-16: on **hydro-node** R2 and R3 drive the two light SSRs (120 V AC
+loads); on **hydro-node2** nothing is wired to R2 or R3, and its VL53L0X uses the neighbouring
+header terminals R4 (GPIO21, SDA), DC (GPIO22, SCL) and RST (GPIO19, XSHUT) (§9.5). R1 (GPIO25) is
+the circulation pump SSR on both. R4 itself was never a relay output in this firmware: GPIO21 is
+only the I²C SDA line.
+
+Both machines run the same image. Each light carries a saved wiring flag
+(`schedule.lightN.connected`, stored as `LightConfig::unwired`, configuration format 11; an older
+bundle reads both lights as wired, the behaviour every machine had before). An unwired light:
+
+* is held OFF: `lightRequiredState()` returns OFF whatever its schedule or a stored override says,
+  so the arbiter never drives GPIO26/27 HIGH on that machine;
+* cannot be forced: validation refuses an override on an unwired light, and declaring a light
+  unwired releases a stored override with it (an override sent in the same request is refused, not
+  dropped);
+* is reported as not connected in `/api/config` `hardware.outputs`, `/api/status`
+  `outputs.channels` and `lights[]` (`connected:false`, source `not_connected`), the MQTT `/meta`
+  `actuator_instances`, and the console `outputs` (« no relay wired on this machine: held OFF »).
+
+Its schedule times are kept, so declaring the relay wired again restores them. hydro-node2 has
+both lights declared unwired since 2026-12-16 (verified across a reboot).
 
 ## 4. Measurement: the PHEC instrument on RS-485 (revision 7)
 
@@ -275,10 +299,11 @@ Final sizes and margins are in `docs/validation.md`.
 
 ## 9. Level sensors and the DS3231 clock (configuration format 9, 2026-11-20)
 
-None of these devices is installed yet. The firmware supports them; nothing below has been measured on
-the real board, and the pin choices must be checked against the PCB before wiring (the validated
-source names only the pins of §3 and §4; whether 13, 14, 19, 21, 22, 33, 35, 36 and 39 are free on
-this board's traces is not documented anywhere).
+One device is installed: the VL53L0X of hydro-node2's solution tank, wired 2026-12-15 and verified
+on 2026-12-16 (§9.5). Nothing else below has been measured on the real board, and the other pin
+choices must be checked against the PCB before wiring (the validated source names only the pins of
+§3 and §4; whether 13, 14, 33, 35, 36 and 39 are free on this board's traces is not documented
+anywhere). The schematic puts GPIO19, 21 and 22 on header J8 (terminals RST, R4 and DC).
 
 ### 9.1 GPIO audit
 
@@ -343,6 +368,14 @@ combination (manual / VL53L0X / HC-SR04 on either tank) validates without a pin 
 * Acquisition in one low-priority task (`src/periph_service.cpp`, priority 2, below the PHEC worker and
   the control task), every I²C transaction under one mutex, bounded timeouts (20 ms I²C, 45 ms echo,
   500 ms VL53L0X data-ready). An absent device or a stuck bus costs a timeout in that task only.
+* VL53L0X ranging: 200 ms timing budget (ST's high-accuracy profile, UM2039), ranging back to back;
+  the task still takes one sample per tank period. Every start uses a fresh driver object, because
+  the Pololu library writes a new address through the object's current one: before 2026-12-16 an
+  XSHUT reset (a source change, an address change or the automatic restart after 5 failures) left
+  the unit at 0x29 while the object still pointed at the tank's address, and the tank stayed in
+  `address_not_taken` until the next reboot. Each start prints one console line, e.g.
+  `level: solution VL53L0X at 0x30 (answered at 0x29), XSHUT GPIO19, budget 200 ms`; a failed start
+  prints its reason once per run of failures.
 * Defaults: one sample per second, median of the last 5 **valid** samples, stale after 5 s without a
   valid sample. Invalid samples never enter the median and never refresh the age.
 * Distance → litres only through a calibration made on the tank (two references or a monotonic
@@ -352,6 +385,27 @@ combination (manual / VL53L0X / HC-SR04 on either tank) validates without a pin 
 * The DS3231 is read at boot (UTC); a valid module time becomes the node's calendar (quality
   "holdover", source `rtc_ds3231`). It is written only after NTP or a deliberate operator act, then at
   most daily when it drifted by 2 s or more, and verified by reading back.
+
+### 9.5 hydro-node2: VL53L0X on the solution tank (verified 2026-12-16)
+
+Wiring (operator, 2026-12-15; `03_electrique/schemas_de_branchement/capteur_vl53l0x.md`): VCC on the
+header's Vcc (3.3 V), GND, SDA on R4 (GPIO21), SCL on DC (GPIO22), XSHUT on RST (GPIO19), GPIO1
+unconnected. The sensor is above the liquid, facing down. Configuration: solution tank source
+`vl53l0x`, XSHUT 19, address 0x30 (the defaults), capacity 50 L (entered by the operator), no
+calibration yet.
+
+| Check | Result |
+| --- | --- |
+| `i2c-scan` before the tank used the sensor | one device, 0x29; no DS3231 (0x68) |
+| XSHUT really resets the unit | after a software reboot (sensor still powered, at 0x30) the start finds it at **0x29** |
+| Source manual → vl53l0x → manual → vl53l0x, twice | firmware `6e3bb073`: `address_not_taken` until reboot (reproduced). `044fbffc`: back in range within a second each time, unit at 0x30 |
+| Noise, 60 samples at ~0.30 m, 33 ms budget (`6e3bb073`) | mean 301.3 mm, σ 2.83 mm, 295–308 mm; 5-sample window spread ≤ 8 mm (`stable`) 70 % of the time |
+| Same, 200 ms budget (`044fbffc`) | mean 303.4 mm, σ 0.92 mm, 302–306 mm; `stable` 100 % of the time, spread ≤ 4 mm |
+| Distance → litres on the node | a temporary two-point calibration (400 mm = 10 L, 200 mm = 40 L) gave 24.4 L at 304 mm, state `ok`, `usable`; then removed |
+| `periph` task stack | 2024 of 3584 bytes free (minimum) after the start log line |
+
+The ~2 mm shift of the mean between the two budgets is why a calibration must be captured with the
+firmware that will use it.
 
 ## 8. Facts that still require physical verification
 
@@ -384,7 +438,9 @@ combination (manual / VL53L0X / HC-SR04 on either tank) validates without a pin 
     **GPIO18** / RX **GPIO23** to its converter, and is configured that way (sensor object, verified by
     reply); the original hydro-node (`lt-a1b2c3d4e501`) is TX GPIO23 / RX GPIO18. The firmware is the same;
     only the saved configuration differs. See docs/validation.md §UART.
-14. **Level sensors and DS3231 (format 9):** not installed. Free pins on the PCB, pull-ups, the ECHO
+14. **Level sensors and DS3231 (format 9):** hydro-node2's solution-tank VL53L0X is installed and
+    verified (§9.5); its tank calibration is still to be made on the real liquid. Everything else
+    not installed. Free pins on the PCB, pull-ups, the ECHO
     divider, XSHUT pull-ups, the cell-charging path, and readings on the real liquid surface (§9).
     On 2026-11-20 the operator reported "everything is wired up". On the COM7 board, the console
     `i2c-scan` (read-only, added that day) found **no device at 0x08–0x77**, with SDA and SCL both

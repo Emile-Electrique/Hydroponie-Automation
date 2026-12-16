@@ -47,7 +47,7 @@ constexpr const char *kTopicNamespace = "localt/v1/nodes";
 // The page carries the same number (web/app.js UI_CONTRACT): an old page kept
 // by a browser cache sees a different one and asks to be reloaded instead of
 // silently misreading a newer document.
-constexpr uint32_t kUiContract = 10;
+constexpr uint32_t kUiContract = 11;
 
 // ---------------------------------------------------------------------------
 //  Execution contexts

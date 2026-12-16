@@ -189,6 +189,22 @@ static void test_meta_declares_the_live_only_contract(void) {
   TEST_ASSERT_TRUE(acts[7]["role"].isNull());  // never a fifth bottle channel
   TEST_ASSERT_EQUAL_INT(4, acts[0]["gpio"].as<int>());
   TEST_ASSERT_FALSE(acts[0]["role"].isNull());
+  // Both light relays are wired by default (hydro-node)...
+  TEST_ASSERT_EQUAL_STRING("light-1", acts[5]["instance"].as<const char *>());
+  TEST_ASSERT_TRUE(acts[5]["connected"].as<bool>());
+  TEST_ASSERT_TRUE(acts[6]["connected"].as<bool>());
+  // ...and a machine without them (hydro-node2) advertises both as unwired.
+  cfg.schedule.light1.unwired = 1;
+  cfg.schedule.light2.unwired = 1;
+  static char buf_unwired[4096];
+  const size_t n_unwired = liveMetaToJson(m, buf_unwired, sizeof(buf_unwired));
+  JsonDocument doc_unwired;
+  TEST_ASSERT_FALSE((bool)deserializeJson(doc_unwired, buf_unwired, n_unwired));
+  TEST_ASSERT_FALSE(doc_unwired["actuator_instances"][5]["connected"].as<bool>());
+  TEST_ASSERT_FALSE(doc_unwired["actuator_instances"][6]["connected"].as<bool>());
+  TEST_ASSERT_TRUE(doc_unwired["actuator_instances"][4]["connected"].as<bool>());  // circulation, R1
+  cfg.schedule.light1.unwired = 0;
+  cfg.schedule.light2.unwired = 0;
   TEST_ASSERT_EQUAL_STRING("bottle-2", doc["boot"]["bottles_uncertain_at_boot"][0].as<const char *>());
   // Outputs always start OFF; the stored light schedules are evaluated again
   // only once local time is reliable, and no transition is replayed.

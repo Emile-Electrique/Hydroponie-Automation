@@ -1,4 +1,4 @@
-# Validation record — hydro-node2 UART pins and machine identity (2026-11-21), interface revision 2 and revision 8 (2026-11-20), revision 7 (2026-10-29)
+# Validation record — hydro-node2 level sensor and light wiring (2026-12-16), hydro-node2 UART pins and machine identity (2026-11-21), interface revision 2 and revision 8 (2026-11-20), revision 7 (2026-10-29)
 
 **Date:** 2026-10-29 · **Firmware:** 0.1.0, revision 7 (PHEC instrument on RS-485) ·
 **Hydroponics hardware:** the real board (COM4, CH340, MAC a1:b2:c3:d4:e5:01) runs the **revision 2.1**
@@ -15,6 +15,47 @@ observed on the board), **mock browser** (the real web interface against `tools/
 a simulated node API that proves nothing about the firmware's own web server or outputs), **needs
 hardware**, **needs PC**. A live graph, a mock or a successful build is not evidence of physical
 operation or long-term reliability.
+
+## LW. hydro-node2: VL53L0X level sensor and per-machine light wiring (2026-12-16)
+
+Operator statement: R1 (GPIO25) drives the circulation pump SSR; on hydro-node R2 / R3 drive the two
+light SSRs, on hydro-node2 nothing is wired to R2 or R3; hydro-node2's solution tank has a VL53L0X on
+R4 (SDA, GPIO21), DC (SCL, GPIO22) and RST (XSHUT, GPIO19), facing down at the liquid.
+Firmware, page and tests changed; configuration **format 11**, UI contract **11**. Sources fingerprint
+`044fbffc`, **installed on hydro-node2** (COM4, USB) on 2026-12-16 after a full flash backup kept
+outside the repository (it holds the Wi-Fi credentials). Outputs were all OFF; pump power was not
+reported disconnected.
+
+| Change | What |
+| --- | --- |
+| Light wiring | `LightConfig::unwired`, JSON `schedule.lightN.connected`, appended to the bundle as format 11 (older bundles: both wired). Unwired = held OFF, override refused, reported `connected:false` / `not_connected` (`docs/hardware_baseline.md` §3.3) |
+| VL53L0X start | Fresh driver object at every start: an XSHUT reset no longer leaves the tank in `address_not_taken` |
+| VL53L0X ranging | 200 ms timing budget, back to back (was 33 ms, 100 ms period) |
+| Console | `level:` line per start or failed start; `outputs` marks unwired lights |
+| Page | Éclairage: « Relais branché sur R2 / R3 » per card (confirmed before unwiring); an unwired card shows « Non branchée » and nothing to command |
+
+| Evidence | Result |
+| --- | --- |
+| Host tests | **209/209**; new `test_light_wiring_is_per_machine` (defaults, hold-OFF, refused force, release on unwiring, format 11 round trip, format 10 reads wired, truncation refused); `test_live` checks `/meta` follows the flags; format-8 and format-9 cuts updated for the two new bytes |
+| Mock browser | **58/58** at 1366×768, one new check (unwire with confirmation, cancel keeps it, rewire keeps the times, `/api/status` says `not_connected`). At a 448 px pane the existing « cartes de lumière s’étirent » width check fails (the 620 px column is ~95 % of a phone width); not related to this change |
+| Build | `esp32dev`: image 1,416,272 B (+1,872 B), **9.96 % of the OTA slot free**: `check_app_size.py` now warns (< 10 %) |
+| Other | `gen_schemas.py` regenerated (`config_format_version` 11) and `--check` up to date; 52 adapter tests OK (1 skipped); 14/14 module tests; 42 routes, 0 shadowed |
+
+On hydro-node2:
+
+| Check | Result |
+| --- | --- |
+| Before flashing (`6e3bb073`) | `i2c-scan`: one device at 0x29 (VL53L0X, not taken; no DS3231). Tank set to `vl53l0x`: ~300 mm. Source manual → vl53l0x: **`address_not_taken`**, unit back at 0x29 (bug reproduced, and XSHUT on GPIO19 proven) |
+| Boot on `044fbffc` | config format 10 → 11 read: both lights wired, tank `vl53l0x` kept; `level: solution VL53L0X at 0x30 (answered at 0x29), XSHUT GPIO19, budget 200 ms` |
+| Source toggled twice | back in range within a second each time; `i2c-scan` 0x30 |
+| Noise, 60 s at ~0.30 m | 33 ms: σ 2.83 mm, 295–308 mm, `stable` 70 %. 200 ms: σ 0.92 mm, 302–306 mm, `stable` 100 % |
+| Calibration path | temporary two-point calibration (400 mm = 10 L, 200 mm = 40 L): 24.4 L at 304 mm, `ok`, usable, 48.8 % of the 50 L the operator entered; then removed. Page: calibration window shows 304 mm « stable », both « Capturer » enabled |
+| Light wiring | light-1 forced ON while wired: GPIO26 HIGH (nothing connected there); both declared unwired: override released, GPIO26 / 27 OFF, a new force refused with 400 `validation_failed`; still unwired after a reboot; the page's switch round trip (wire, then unwire with confirmation) works on the node |
+| `periph` stack | 2024 of 3584 bytes free (minimum) |
+
+Not done: a calibration on the real tank (two known volumes), the DS3231 (still absent on this bus),
+any relay or pump test, hydro-node (not connected; it keeps both lights wired by default when it gets
+this firmware).
 
 ## REC. Two ways out that the page did not offer (2026-12-13)
 
